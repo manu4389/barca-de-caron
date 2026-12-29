@@ -112,6 +112,7 @@ body.pesca #escena{flex-basis:72%}
 @media(max-width:600px){#titulo{top:66px;font-size:clamp(34px,11vw,46px)}.chapa{padding:4px 10px;font-size:15px}#barra,#barra>div{gap:6px}.cab{grid-template-columns:1fr;gap:10px}.cab .fila>*{flex:1 1 100%}#panel{padding-top:14px}.siglos .op{font-size:15px}#via{flex-basis:90px}body{font-size:16px}#panel{max-height:70%}}
 @media(min-width:601px){.cab .fila{flex-direction:column}.cab .fila>*{flex:none}}
 @media(prefers-reduced-motion:reduce){#aviso.va{animation-duration:.01s}#via i{transition:none}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -173,7 +174,7 @@ async function guarda() {
 })();
 
 /* ───────── Repaso espaciado ───────── */
-const SALTOS = [0, 1, 3, 7, 16, 35];
+const SALTOS = [2, 3, 8, 21, 45, 90];
 const clave = (t, s) => t + ':' + s.toLowerCase().replace(/[^a-záéíóúñü0-9]+/g, '-').slice(0, 40);
 const limpia = s => s.replace(/[\[\]]/g, '');
 const PIEZA = { // cada tipo de prueba: destreza e identificador
@@ -194,25 +195,36 @@ const FT = new Map(TEORIA.map(t => [t.id, t]));
 function anota(f, ok) {
   const r = E.it[f.id] || { b: 0, n: 0, a: 0, d: 0 };
   r.n++; if (ok) r.a++;
-  r.b = ok ? Math.min(5, r.b + 1) : 0;
-  r.d = hoy() + (ok ? SALTOS[r.b] : 0);
+  r.b = !ok ? 0 : r.n === 1 ? 3 : Math.min(5, r.b + 1); // lo que sale bien a la primera tarda en volver
+  r.d = hoy() + SALTOS[r.b];
   E.it[f.id] = r;
 }
 const nivel = () => { const m = FICHAS.filter(f => f.t === 'corte' && (E.it[f.id]?.b || 0) >= 1).length; return m >= 8 ? 2 : 1; };
-// Primero lo fallado o vencido; luego lo nuevo; al final, lo que aún no toca.
-function peso(f) {
+// Cada hueco sortea: repaso (lo que ya toca) o estreno. Sin ese sorteo, el repaso se lo come todo y no se ve lo nuevo.
+let REPASO = .35;
+let PF = {};
+const cuentaFichas = () => { REPASO = FICHAS.filter(f => E.it[f.id]?.b === 0 && E.it[f.id].d <= hoy()).length > 40 ? .55 : .35; PF = {}; for (const f of FICHAS) if (E.it[f.id]) PF[f.f] = (PF[f.f] || 0) + 1; };
+function peso(f, estreno) {
   const r = E.it[f.id];
-  if (!r) return 100 + (f.nv > nivel() ? 200 : 0) + Math.random() * 60;
-  if (r.d <= hoy()) return r.b * 12 + Math.random() * 40;
-  return 400 + (r.d - hoy()) * 5 + Math.random() * 20;
+  if (!r) return (estreno ? 0 : 200) + (f.nv > nivel() ? 250 : 0) + Math.min(PF[f.f] || 0, 9) * 12 + Math.random() * 40; // antes, la teoría aún sin tocar
+  if (r.d <= hoy()) return (estreno ? 200 : 0) + r.b * 40 + Math.random() * 30;
+  return 500 + (r.d - hoy()) * 5 + Math.random() * 20;
 }
-const elige = (pred, n, usadas) => FICHAS.filter(f => pred(f) && !usadas.has(f.id)).map(f => [peso(f), f]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => { usadas.add(x[1].id); return x[1]; });
+const elige = (pred, n, usadas, est = Math.random() >= REPASO) => FICHAS.filter(f => pred(f) && !usadas.has(f.id)).map(f => [peso(f, est), f]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => { usadas.add(x[1].id); return x[1]; });
+// Reparto por lo que puntúa cada destreza en Madrid: elige la que va más atrasada
+const PUNTOS = { dat: 4, sin: 1.5, ant: 1.5, pal: 1.5, tex: 1, ver: 1, pra: .5 };
+function atrasada(t, l, no = []) {
+  const n = {}; let s = 0;
+  for (const f of FICHAS) { const r = E.it[f.id]; if (r) { n[f.k] = (n[f.k] || 0) + r.n; s += r.n; } }
+  for (const x of l) for (const f of x.fs || [x.f]) { n[f.k] = (n[f.k] || 0) + 1; s++; }
+  return Object.keys(PUNTOS).filter(k => !no.includes(k) && FICHAS.some(f => f.t === t && f.k === k)).map(k => [(n[k] || 0) - PUNTOS[k] / 11 * (s + 11) + Math.random(), k]).sort((a, b) => a[0] - b[0])[0]?.[1];
+}
 function tanda(pred, usadas) {
-  const sets = [...new Set(FICHAS.filter(f => f.t === 'clase' && pred(f) && !usadas.has(f.set.id)).map(f => f.set))];
+  const est = Math.random() >= REPASO, sets = [...new Set(FICHAS.filter(f => f.t === 'clase' && pred(f) && !usadas.has(f.set.id)).map(f => f.set))];
   if (!sets.length) return null;
-  const s = sets.map(s => [FICHAS.filter(f => f.set === s).map(peso).sort((a, b) => a - b).slice(0, 4).reduce((a, b) => a + b, 0), s]).sort((a, b) => a[0] - b[0])[0][1];
+  const s = sets.map(s => [FICHAS.filter(f => f.set === s).map(f => peso(f, est)).sort((a, b) => a - b).slice(0, 4).reduce((a, b) => a + b, 0), s]).sort((a, b) => a[0] - b[0])[0][1];
   usadas.add(s.id);
-  return { t: 'clase', k: s.k, set: s, fs: baraja(elige(f => f.set === s, 4, usadas)) };
+  return { t: 'clase', k: s.k, set: s, fs: baraja(elige(f => f.set === s, 4, usadas, est)) };
 }
 
 /* ───────── Sonido ───────── */
@@ -415,17 +427,18 @@ function taller() {
   caja(que('Taller de la barca'), pie(`Tienes ${t} óbolos, la moneda que se pagaba a Carón.`), el('div', { className: 'fila' }, ...MEJORAS.map(([id, n, p]) => {
     const c = E.comp.includes(id), u = lleva(id);
     return el('button', { className: 'op' + (u ? ' sel' : ''), disabled: !c && t < p, on: () => { if (!c) { E.gasto += p; E.comp.push(id); suena.fin(); } E.puesto = u ? E.puesto.filter(x => x !== id) : [...E.puesto, id]; guarda(); pinta(); taller(); } }, n, el('br'), el('small', {}, c ? (u ? 'Puesto. Toca para quitarlo' : 'Guardado. Toca para ponerlo') : p + ' óbolos'));
-  })), el('button', { className: 'sec', on: progreso }, 'Llevar mi progreso a otro aparato'));
+  })), el('button', { className: 'sec', on: e => { E.directo = !E.directo; guarda(); e.currentTarget.textContent = textoTapa(); } }, textoTapa()), el('button', { className: 'sec', on: progreso }, 'Llevar mi progreso a otro aparato'));
   marcador();
 }
 
 /* ───────── La travesía ───────── */
 function zarpa(k, fid) {
   const u = new Set(), l = [], vale = f => (!k || f.k === k) && (!fid || f.f === fid), p = t => f => f.t === t && vale(f);
-  const mete = t => { const x = t === 'clase' ? tanda(vale, u) : (f => f && { t, k: f.k, f })(elige(p(t), 1, u)[0]); if (x) l.push(x); return !!x; };
-  if (!k && !fid) { // tres preguntas de elegir, cada una de una destreza distinta
-    const ya = new Set(), otra = () => { const x = elige(f => f.t === 'elige' && !ya.has(f.k), 1, u)[0]; if (x) { ya.add(x.k); l.push({ t: 'elige', k: x.k, f: x }); } };
-    ['corte', 'clase'].forEach(mete); otra(); mete('tiempo'); otra(); mete(E.viajes % 2 ? 'rima' : 'mide'); if (E.viajes % 3) otra(); else mete('pesca'); mete('cerbero');
+  const mete = (t, kk) => { const v = kk ? f => f.k === kk && vale(f) : vale, x = t === 'clase' ? tanda(v, u) : (f => f && { t, k: f.k, f })(elige(f => f.t === t && v(f), 1, u)[0]); if (x) l.push(x); return !!x; };
+  cuentaFichas();
+  if (!k && !fid) { // las de elegir, cada una de una destreza distinta
+    const ya = [], otra = () => { const q = atrasada('elige', l, ya); ya.push(q); mete('elige', q); }, suya = t => mete(t, atrasada(t, l));
+    mete('corte'); suya('clase'); otra(); mete('tiempo'); otra(); mete(E.viajes % 2 ? 'rima' : 'mide'); if (E.viajes % 3) otra(); else mete('pesca'); suya('cerbero');
   }
   else {
     const fin = elige(p('cerbero'), 1, u)[0]; let vueltas = 0;
@@ -550,9 +563,17 @@ function mide(x) {
   caja(que('Mide el verso: ', el('b', {}, med ? `${n} sílabas, ${med} + ${n - med}.` : `${n} sílabas.`)), pie('Toca cada marca para unir ‿ o separar | las vocales.'), el('div', { className: 'mide', 'data-v': llano(vs) }, ...filas), va);
 }
 
+// Las opciones salen tapadas: primero se piensa la respuesta. Se quita en «Taller y progreso».
+const textoTapa = () => 'Pensar antes de ver las opciones: ' + (E.directo ? 'no' : 'sí');
+function tapa(...h) {
+  if (E.directo) return h;
+  h.forEach(x => { x.hidden = true; });
+  const b = el('button', { className: 'pri', id: 'mirar', on: () => { b.remove(); h.forEach(x => { x.hidden = false; }); h[0].querySelector('button').focus({ preventScroll: true }); h.at(-1).scrollIntoView({ block: 'nearest', behavior: quieto ? 'auto' : 'smooth' }); } }, 'Ya tengo mi respuesta');
+  return [b, ...h];
+}
 function eligeUna(x) {
   const [, t, q, o, w] = x.f.d, ops = baraja(o.map((s, j) => [s, j])).map(([s, j]) => { const b = el('button', { className: 'op', on: () => { ops.forEach(p => { p.disabled = true; if (p.j === 0) p.classList.add('si'); }); if (j) b.classList.add('no'); anota(x.f, !j); resuelve(x, !j, j ? 'No era esa.' : 'Exacto.', w, x.f); } }, s); b.j = j; return b; });
-  caja(que(q), el('p', { className: 'texto' }, t), el('div', { className: 'fila' }, ...ops));
+  caja(que(q), el('p', { className: 'texto' }, t), ...tapa(el('div', { className: 'fila' }, ...ops)));
 }
 
 function guardian(x) {
@@ -564,7 +585,7 @@ function guardian(x) {
     cs.forEach((k, i) => k.bs.forEach(b => { b.disabled = true; b.classList.remove('sel'); if (b.j === 0) b.classList.add('si'); else if (b.j === sel[i]) b.classList.add('no'); }));
     va.remove(); anota(x.f, ok); resuelve(x, ok, ok ? 'Las tres cabezas, dormidas.' : 'Una cabeza despierta basta: aquí es todo o nada.', w, x.f);
   };
-  caja(que(q + '. ', el('b', {}, 'Tres cabezas: las tres o nada.')), el('p', { className: 'texto' }, t), el('div', { className: 'cab' }, ...cs.map(k => k.e)), va);
+  caja(que(q + (/[.?!]$/.test(q) ? ' ' : '. '), el('b', {}, 'Tres cabezas: las tres o nada.')), el('p', { className: 'texto' }, t), !E.directo && pie('Piensa: ' + c.map(y => y[0].toLowerCase()).join(' · ')), ...tapa(el('div', { className: 'cab' }, ...cs.map(k => k.e)), va));
 }
 
 /* La pesca: las palabras bajan por el río */
@@ -678,13 +699,20 @@ function hace() {
   tac(); tic = setInterval(tac, 1000); marcador();
   try { navigator.wakeLock?.request('screen').then(l => { if (pantalla === 'hace') luz = l; else l.release(); }, () => {}); } catch {}
 }
-const valor = (p, n) => { const v = p.cr.reduce((s, c, i) => s + c.v * (n?.[i] ?? 0), 0); return p.todo ? (p.cr.every((_, i) => n?.[i] === 1) ? p.pt : 0) : v; };
+// Criterios: { v } suma; { k: 'cero' } deja la pregunta en cero si falla; { k: 'menos', v } resta v por error
+const resta = p => p.cr.some(c => c.k);
+const valor = (p, n) => {
+  if (!n || n.includes(null)) return resta(p) ? 0 : p.todo ? 0 : p.cr.reduce((s, c, i) => s + c.v * (n?.[i] ?? 0), 0);
+  if (resta(p)) return p.cr.some((c, i) => c.k === 'cero' && !n[i]) ? 0 : Math.max(0, p.pt - p.cr.reduce((s, c, i) => s + (c.k === 'menos' ? c.v * n[i] : 0), 0));
+  return p.todo ? (n.every(x => x === 1) ? p.pt : 0) : p.cr.reduce((s, c, i) => s + c.v * n[i], 0);
+};
 function corrige() {
   const a = E.act, x = EXAMENES.find(e => e.id === a.id); if (a.j >= a.qs.length) return faltas();
   pantalla = 'corrige';
-  const i = a.qs[a.j], p = x.pr[i], t = x.tx[p.tx], n = a.n[i] ||= p.cr.map(() => null), tot = el('strong'), va = el('button', { className: 'pri', id: 'otra', on: () => { a.j++; guarda(); corrige(); } }, a.j + 1 < a.qs.length ? 'Siguiente pregunta' : 'Contar las faltas');
+  const i = a.qs[a.j], p = x.pr[i], t = x.tx[p.tx], n = a.n[i]?.length === p.cr.length ? a.n[i] : a.n[i] = p.cr.map(c => c.k === 'menos' ? 0 : null), tot = el('strong'), va = el('button', { className: 'pri', id: 'otra', on: () => { a.j++; guarda(); corrige(); } }, a.j + 1 < a.qs.length ? 'Siguiente pregunta' : 'Contar las faltas');
   const suma = () => { tot.textContent = `Llevas ${num(valor(p, n))} de ${pts(p.pt)}.`; va.disabled = n.includes(null); };
-  const crs = p.cr.map((c, k) => { const bs = (p.todo ? [['No', 0], ['Sí', 1]] : [['No', 0], ['A medias', .5], ['Sí', 1]]).map(([s, v]) => el('button', { on: () => { n[k] = v; pinta(); suma(); guarda(); } }, s)), pinta = () => bs.forEach((b, m) => { const si = n[k] === (p.todo ? [0, 1] : [0, .5, 1])[m]; b.className = si ? 'sel' : ''; b.setAttribute('aria-pressed', si); }); pinta(); return el('div', { className: 'crit' }, el('span', {}, c.t + (p.todo ? '' : ` (${num(c.v)})`)), el('div', {}, ...bs)); });
+  const cuenta = (c, k) => { const b = el('b', {}, String(n[k])), pon = d => { n[k] = Math.max(0, Math.min(c.max || 9, n[k] + d)); b.textContent = n[k]; suma(); guarda(); }; return el('div', { className: 'crit cuenta' }, el('span', {}, `${c.t} (−${num(c.v)} cada uno)`), el('div', {}, el('button', { 'aria-label': 'Quitar un error', on: () => pon(-1) }, '−'), b, el('button', { 'aria-label': 'Añadir un error', on: () => pon(1) }, '+'))); };
+  const crs = p.cr.map((c, k) => { if (c.k === 'menos') return cuenta(c, k); const sn = p.todo || p.sn || c.k === 'cero', bs = (sn ? [['No', 0], ['Sí', 1]] : [['No', 0], ['A medias', .5], ['Sí', 1]]).map(([s, v]) => el('button', { on: () => { n[k] = v; pinta(); suma(); guarda(); } }, s)), pinta = () => bs.forEach((b, m) => { const si = n[k] === (sn ? [0, 1] : [0, .5, 1])[m]; b.className = si ? 'sel' : ''; b.setAttribute('aria-pressed', si); }); pinta(); return el('div', { className: 'crit' }, el('span', {}, c.t + (c.k === 'cero' ? ' (si no, cero en toda la pregunta)' : p.todo ? '' : ` (${num(c.v)})`)), el('div', {}, ...bs)); });
   suma();
   caja(que(`${i + 1}. ${p.q} `, /puntos?\)|\(\d,?\d*\)$/.test(p.q) ? '' : el('b', {}, `(${pts(p.pt)})`)), el('details', {}, el('summary', {}, 'Volver a ver el texto'), el('p', { className: 'texto' }, t.c)), pie(t.de),
     el('h3', { className: 'par' }, 'Una respuesta que se lleva los puntos'), el('div', { className: 'redac' }, ...p.mod.split('\n').map(z => el('p', {}, z))),
@@ -725,7 +753,7 @@ inicio();
 }
 </script>
 <script>{ // Abre el contenido cifrado y arranca el juego. La clave llega en el enlace del QR (#k=…) y se queda solo en este aparato.
-const V = '44549ff965', SAL = '7Kq3XwMPQpl8o4as6PpCQg==', $ = id => document.getElementById(id), caja = $('caja');
+const V = 'cee4407b75', SAL = '7Kq3XwMPQpl8o4as6PpCQg==', $ = id => document.getElementById(id), caja = $('caja');
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const alm = (modo, f) => new Promise((si, no) => { const a = indexedDB.open('barca-caron', 1); a.onupgradeneeded = () => a.result.createObjectStore('ll'); a.onerror = () => no(a.error); a.onsuccess = () => { const t = a.result.transaction('ll', modo), r = f(t.objectStore('ll')); t.oncomplete = () => { si(r.result); a.result.close(); }; t.onerror = () => no(t.error); }; });
 const deriva = async p => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(SAL), iterations: 600000 }, await crypto.subtle.importKey('raw', new TextEncoder().encode(p.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
