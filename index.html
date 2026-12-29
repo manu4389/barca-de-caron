@@ -65,6 +65,7 @@ button.chapa{min-height:44px}
 .rima button{display:flex;align-items:center;gap:12px;background:var(--agua);padding:3px 14px 3px 4px;font:500 21px/1.2 "Alegreya",serif;text-align:left}
 .rima b{display:grid;place-items:center;width:38px;height:38px;border-radius:8px;background:var(--hondo);font:800 19px "Alegreya Sans",sans-serif;flex:none}
 .rima .l0 b{background:#f8f7f0;color:#0b2a32}.rima .l1 b{background:#f3b53f;color:#0b2a32}.rima .l2 b{background:#ff9c82;color:#0b2a32}.rima .l3 b{background:#a9dcb8;color:#0b2a32}
+.rima .l4 b{background:#b9a5e6;color:#0b2a32}.rima .l5 b{background:#7fc6e8;color:#0b2a32}.rima .l6 b{background:#d9c49a;color:#0b2a32}
 .rima .no{box-shadow:inset 0 0 0 3px var(--fuego)}.rima .si{box-shadow:inset 0 0 0 3px #63bd7f}
 .mide{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font:500 clamp(21px,3vw,27px)/1.2 "Alegreya",serif}
 .mide div{display:flex;align-items:center}
@@ -91,6 +92,7 @@ body.lee #escena{flex:0 0 66px;min-height:66px}body.lee #panel{flex:1 1 auto;max
 body.lee #panel p,dialog p{max-width:68ch}
 h2{font-size:clamp(28px,4vw,38px)}h3.par{margin:6px 0 -4px;font-size:18px;color:#ffb59f}
 .dest button small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.temas{display:grid;gap:10px}.tema summary{cursor:pointer;font-weight:700;font-size:20px;padding:12px 14px;background:var(--agua);border-radius:10px}.tema[open] summary{margin-bottom:10px;color:#ffb59f}.tema summary small{font-weight:400;color:var(--claro);font-size:16px}
 .leer{white-space:pre-line;font-size:18px;line-height:1.55}
 .redac p+p{margin-top:.7em}
 .redac{white-space:pre-line;font:500 19px/1.5 "Alegreya",serif;background:var(--hueso);color:var(--tinta);padding:13px 16px;border-radius:10px}
@@ -421,7 +423,10 @@ function taller() {
 function zarpa(k, fid) {
   const u = new Set(), l = [], vale = f => (!k || f.k === k) && (!fid || f.f === fid), p = t => f => f.t === t && vale(f);
   const mete = t => { const x = t === 'clase' ? tanda(vale, u) : (f => f && { t, k: f.k, f })(elige(p(t), 1, u)[0]); if (x) l.push(x); return !!x; };
-  if (!k && !fid) { ['corte', 'clase', 'tiempo', E.viajes % 2 ? 'rima' : 'mide', 'corte', 'elige', E.viajes % 2 ? 'pesca' : 'clase'].forEach(mete); mete('cerbero'); }
+  if (!k && !fid) { // tres preguntas de elegir, cada una de una destreza distinta
+    const ya = new Set(), otra = () => { const x = elige(f => f.t === 'elige' && !ya.has(f.k), 1, u)[0]; if (x) { ya.add(x.k); l.push({ t: 'elige', k: x.k, f: x }); } };
+    ['corte', 'clase'].forEach(mete); otra(); mete('tiempo'); otra(); mete(E.viajes % 2 ? 'rima' : 'mide'); if (E.viajes % 3) otra(); else mete('pesca'); mete('cerbero');
+  }
   else {
     const fin = elige(p('cerbero'), 1, u)[0]; let vueltas = 0;
     while (l.length < 7 && vueltas++ < 9) for (const t of ['corte', 'mide', 'rima', 'clase', 'tiempo', 'pesca', 'elige']) if (l.length < 7) mete(t);
@@ -501,7 +506,7 @@ function tiempo(x) {
 
 // Monta el esquema: cada toque cambia la letra del verso
 function rima(x) {
-  const [es, pat, quien, w] = x.f.d, n0 = pat.charCodeAt(0), ls = [...'ABCDEFG'].slice(n0 - 65, n0 - 65 + Math.max(3, new Set(pat).size));
+  const [es, pat, quien, w] = x.f.d, P = pat.toUpperCase(), n0 = P.charCodeAt(0), todas = [...'ABCDEFGHI'].slice(n0 - 65, n0 - 65 + Math.max(3, new Set(P).size)), ls = pat === pat.toLowerCase() ? todas.map(l => l.toLowerCase()) : todas;
   const v = es.flat().map((_, i) => i ? -1 : 0), bs = [];
   const va = el('button', { className: 'pri', id: 'rimar', disabled: true }, 'Comprobar la rima');
   const pon = i => { const b = bs[i]; b.className = v[i] < 0 ? '' : 'l' + v[i]; b.firstChild.textContent = v[i] < 0 ? '' : ls[v[i]]; b.setAttribute('aria-label', b.lastChild.textContent + ', ' + (v[i] < 0 ? 'sin letra' : 'letra ' + ls[v[i]])); };
@@ -509,11 +514,11 @@ function rima(x) {
   bs.forEach((_, i) => pon(i));
   va.onclick = () => {
     const m = new Map(), mia = v.map(l => { if (!m.has(l)) m.set(l, m.size); return m.get(l); }); let bien = 0; // importan las parejas, no la letra elegida
-    const real = [...pat].map(c => c.charCodeAt(0) - n0);
-    real.forEach((r, i) => { const si = mia[i] === r; bien += si; v[i] = r; pon(i); bs[i].classList.add(si ? 'si' : 'no'); bs[i].disabled = true; });
+    const real = [...P].map(c => c.charCodeAt(0) - n0);
+    real.forEach((r, i) => { const si = mia[i] === r; bien += si; v[i] = r; pon(i); bs[i].firstChild.textContent = pat[i]; bs[i].classList.add(si ? 'si' : 'no'); bs[i].disabled = true; });
     const ok = bien === real.length; va.remove(); anota(x.f, ok); resuelve(x, ok, quien + '.', w, x.f);
   };
-  caja(que('Monta la rima: ', el('b', {}, 'la misma letra para los que riman.')), pie('Así acaban los versos. Toca cada uno para cambiarle la letra.'), el('div', { className: 'rima' }, ...cajas), va);
+  caja(que('Monta la rima: ', el('b', {}, 'la misma letra para los que riman.')), pie('Así acaban los versos. Toca cada uno para cambiarle la letra.' + (pat !== P && pat !== pat.toLowerCase() ? ' Hay versos cortos y largos: al comprobar verás las minúsculas.' : '')), el('div', { className: 'rima' }, ...cajas), va);
 }
 
 // Mide el verso: se decide cada encuentro de vocales y se contesta una pregunta
@@ -623,14 +628,15 @@ function abre(id) {
   if (!dl.open) dl.showModal(); dl.scrollTop = 0; hondo();
 }
 let busca = '';
+const ESTANTES = Object.entries(DESTREZAS).flatMap(([k, [n]]) => k === 'dat' ? [['dat-a', 'Época: Edad Media y Siglos de Oro'], ['dat-b', 'Época: del XVIII a hoy'], ['dat-c', 'Época: Hispanoamérica, mitos y tópicos']] : [[k, n]]);
 function biblioteca() {
   pantalla = 'biblioteca';
-  const caj = el('div', { className: 'dest' }), q = el('input', { type: 'search', id: 'busca', placeholder: 'Buscar: régimen, yod, Carón…', value: busca, 'aria-label': 'Buscar en la biblioteca' });
+  const caj = el('div', { className: 'temas' }), q = el('input', { type: 'search', id: 'busca', placeholder: 'Buscar: régimen, yod, Carón…', value: busca, 'aria-label': 'Buscar en la biblioteca' });
   const pon = () => {
     busca = q.value; const p = plano(busca).split(/\s+/).filter(Boolean), l = [];
-    for (const [k, [n]] of Object.entries(DESTREZAS)) {
-      const ts = TEORIA.filter(t => t.k === k && p.every(w => plano([t.t, t.idea, t.red, t.tr, ...t.ej].join(' ')).includes(w)));
-      if (ts.length) l.push(el('h3', { className: 'par', style: 'grid-column:1/-1' }, n), ...ts.map(t => el('button', { on: () => abre(t.id) }, el('strong', {}, t.t), el('small', {}, t.idea.split(/(?<=\.)\s/)[0]))));
+    for (const [k, n] of ESTANTES) {
+      const ts = TEORIA.filter(t => t.id.startsWith(k) && p.every(w => plano([t.t, t.idea, t.red, t.tr, ...t.ej].join(' ')).includes(w)));
+      if (ts.length) l.push(el('details', { className: 'tema', open: p.length > 0 }, el('summary', {}, `${n} `, el('small', {}, ts.length + (ts.length === 1 ? ' ficha' : ' fichas'))), el('div', { className: 'dest' }, ...ts.map(t => el('button', { on: () => abre(t.id) }, el('strong', {}, t.t), el('small', {}, t.idea.split(/(?<=\.)\s/)[0]))))));
     }
     caj.replaceChildren(...(l.length ? l : [pie('No hay ninguna ficha con eso.')]));
   };
@@ -718,7 +724,7 @@ inicio();
 }
 </script>
 <script>{ // Abre el contenido cifrado y arranca el juego. La clave llega en el enlace del QR (#k=…) y se queda solo en este aparato.
-const V = 'cfbdea0772', SAL = '7Kq3XwMPQpl8o4as6PpCQg==', $ = id => document.getElementById(id), caja = $('caja');
+const V = '7865b16a8c', SAL = '7Kq3XwMPQpl8o4as6PpCQg==', $ = id => document.getElementById(id), caja = $('caja');
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const alm = (modo, f) => new Promise((si, no) => { const a = indexedDB.open('barca-caron', 1); a.onupgradeneeded = () => a.result.createObjectStore('ll'); a.onerror = () => no(a.error); a.onsuccess = () => { const t = a.result.transaction('ll', modo), r = f(t.objectStore('ll')); t.oncomplete = () => { si(r.result); a.result.close(); }; t.onerror = () => no(t.error); }; });
 const deriva = async p => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(SAL), iterations: 600000 }, await crypto.subtle.importKey('raw', new TextEncoder().encode(p.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
