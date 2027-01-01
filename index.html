@@ -113,6 +113,7 @@ body.pesca #escena{flex-basis:72%}
 @media(min-width:601px){.cab .fila{flex-direction:column}.cab .fila>*{flex:none}}
 @media(prefers-reduced-motion:reduce){#aviso.va{animation-duration:.01s}#via i{transition:none}}
 [hidden]{display:none!important}
+.mio{background:#f3c969;color:var(--tinta);font-weight:800;text-align:left;padding:14px 16px;font-size:20px}#lema{border-left:5px solid #f3c969}#lema small{display:block;font:700 16px "Alegreya Sans",sans-serif;opacity:.8;margin-top:4px}
 body.l1 #caja,body.l1 dialog>div{zoom:1.14}body.l2 #caja,body.l2 dialog>div{zoom:1.3}
 .menu{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .menu button{text-align:left;padding:10px 14px;line-height:1.2}
@@ -212,7 +213,7 @@ const FT = new Map(TEORIA.map(t => [t.id, t]));
 
 /* ───────── Los dos mundos y sus países ───────── */
 const PAISES = [ // prefijo de las fichas, mundo (0 la base, 1 el examen), nombre, qué hay
-  ['bpa', 0, 'Las Palabras', 'Polisemia y homonimia, desde cero'], ['bhi', 0, 'Del Latín al Español', 'Historia de la lengua, desde cero'], ['bmo', 0, 'Las Siete Épocas', 'Movimientos literarios, sin liarse'], ['bte', 0, 'El Comentario', 'Cómo se mira un texto'], ['ble', 0, 'Los Libros', 'Lecturas que sostienen lo demás'],
+  ['bpa', 0, 'Las Palabras', 'Polisemia y homonimia, desde cero'], ['bhi', 0, 'Del Latín al Español', 'Historia de la lengua, desde cero'], ['bmo', 0, 'Las Siete Épocas', 'Movimientos literarios, sin liarse'], ['bte', 0, 'El Comentario', 'Cómo se mira un texto'], ['ble', 0, 'Los Libros', 'Lecturas que sostienen lo demás'], ['bmi', 0, 'Tu mundo', 'Lo tuyo, para entender lo demás'],
   ['pal', 1, 'Palabras', 'Morfología y léxico'], ['ant', 1, 'Texto antiguo', 'Fonética, grafías y formas'], ['dat-a', 1, 'Edad Media y Oro', 'Del Cid a Gracián'], ['dat-b', 1, 'Del XVIII a hoy', 'De Feijoo a la novela actual'], ['dat-c', 1, 'América y mitos', 'Hispanoamérica, mitos y tópicos'], ['sin', 1, 'Sintaxis', 'Funciones y oraciones'], ['ver', 1, 'Verso y figuras', 'Métrica y recursos'], ['tex', 1, 'Texto', 'Secuencias, cohesión, marcadores'], ['pra', 1, 'Pragmática', 'Deixis, actos de habla, cortesía']
 ].map(([k, m, n, s]) => ({ k, m, n, s }));
 const PA = new Map(PAISES.map(p => [p.k, p])), BASE = new Set(PAISES.filter(p => !p.m).map(p => p.k));
@@ -226,7 +227,7 @@ const hecha = id => { const q = deFicha(id); return q.length > 0 && q.filter(f =
 const resiste = s => s.f >= 2 && s.a / s.n < .6;
 const pasa = k => etapas(k).filter(t => hecha(t.id)).length >= etapas(k).length / 2;
 // Un país de la base se descubre al llegar a la mitad del anterior. Los del examen, al pisarlos.
-const visto = p => E.ab.includes(p.k) || dePais(p.k).some(f => E.it[f.id]) || (!p.m && (p.k === 'bpa' || pasa(PAISES[PAISES.indexOf(p) - 1].k)));
+const visto = p => E.ab.includes(p.k) || dePais(p.k).some(f => E.it[f.id]) || (!p.m && (p.k === 'bpa' || p.k === 'bmi' || pasa(PAISES[PAISES.indexOf(p) - 1].k)));
 const mundoPor = m => { const t = PAISES.filter(p => p.m === m).map(p => suma(dePais(p.k))); return Math.round(t.reduce((s, x) => s + x.m * x.t, 0) / t.reduce((s, x) => s + x.t, 0)); };
 const siguiente = k => PAISES.filter(p => !p.m && (k ? p.k === k : visto(p))).flatMap(p => etapas(p.k)).find(t => !hecha(t.id));
 // Modernismo: como mucho una por travesía, y la corrección añade cada vez un caso distinto
@@ -455,20 +456,22 @@ function inicio() {
   const s = siguiente(), b = mundoPor(0), x = mundoPor(1), ya = E.dias.includes(hoy());
   const h = !E.viajes ? 'Primero una lección corta; después, a remar. Cada acierto es una remada; cada fallo, una vía de agua. Con cuatro, a nadar.'
     : `La base: ${b} %. El examen: ${x} %. ${ya ? 'Hoy ya has cruzado. ' : ''}Días remados: ${E.dias.length}.`;
-  caja(que(s ? 'Hoy toca: ' : 'La base está vista. ', el('b', {}, s ? s.t : 'Queda repasarla.')), pie(h),
+  const le = TEXTOS.versos[hoy() % TEXTOS.versos.length], mio = siguiente('bmi');
+  caja(el('p', { className: 'texto', id: 'lema' }, le, el('small', {}, 'Tuyo')), que(s ? 'Hoy toca: ' : 'La base está vista. ', el('b', {}, s ? s.t : 'Queda repasarla.')), pie(h),
     el('div', { className: 'fila' }, bt('pri', 'Cruzar por la base', () => zarpaBase(), { id: 'cruzar' }), bt('pri', 'Cruzar por el examen', () => zarpa(), { id: 'cruzar2' })),
+    bt('mio', mio ? 'Tu mundo: ' + mio.t : 'Tu mundo', () => pais('bmi'), { id: 'mio' }),
     el('div', { className: 'menu' }, bt('sec', 'Mapa', () => mapa()), bt('sec', 'Mis aciertos y fallos', marca), bt('sec', 'Cómo voy de base', diag), bt('sec', 'Lecturas', lecturas), bt('sec', E.act ? 'Seguir el examen' : 'Examen con reloj', examenes), bt('sec', 'Biblioteca', () => biblioteca()), bt('sec', 'Taller, letra y progreso', taller)));
   marcador();
 }
 
 /* ───────── El mapa ───────── */
 let mun = 0;
-const SITIOS = [[[100, 74], [258, 150], [96, 248], [262, 330], [120, 424]], [[92, 66], [262, 90], [96, 190], [264, 214], [92, 314], [264, 338], [96, 438], [264, 462], [176, 556]]];
+const SITIOS = [[[100, 74], [258, 150], [96, 248], [262, 330], [96, 424], [262, 506]], [[92, 66], [262, 90], [96, 190], [264, 214], [92, 314], [264, 338], [96, 438], [264, 462], [176, 556]]];
 function isla(x, y, rx, ry, n, c) { const z = semilla(n * 97 + 11), p = []; for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283, q = .86 + z() * .26; p.push([x + Math.cos(a) * rx * q, y + Math.sin(a) * ry * q]); } const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2].map(v => v.toFixed(1)).join(' '); return `<path fill="${c}" d="M${m(p[10], p[0])}${p.map((q, i) => `Q${q.map(v => v.toFixed(1)).join(' ')} ${m(q, p[(i + 1) % 11])}`).join('')}Z"/>`; }
 const tinte = m => { const a = [201, 178, 122], b = [79, 154, 76], t = Math.min(1, m / 80); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join()})`; };
 function mapa(m = mun) {
   pantalla = 'mapa'; mun = m;
-  const ps = PAISES.filter(p => p.m === m), S = SITIOS[m], alto = m ? 630 : 500, z = semilla(9); let h = '';
+  const ps = PAISES.filter(p => p.m === m), S = SITIOS[m], alto = m ? 630 : 590, z = semilla(9); let h = '';
   for (let i = 0; i < 26; i++) { const x = z() * 340, y = z() * alto; h += `<path d="M${x} ${y}q8-5 16 0t16 0" fill="none" stroke="#bfe3e4" stroke-opacity=".28" stroke-width="2"/>`; }
   h += `<path d="M${S.map(p => p.join(' ')).join('L')}" fill="none" stroke="#f8f7f0" stroke-opacity=".6" stroke-width="3" stroke-dasharray="3 10" stroke-linecap="round"/>`;
   const datos = ps.map(p => { const s = suma(dePais(p.k)); return { p, s, v: visto(p), r: etapas(p.k).filter(t => resiste(suma(deFicha(t.id)))).length }; });
@@ -934,7 +937,7 @@ inicio();
 }
 </script>
 <script>{ // Abre el contenido cifrado y arranca el juego. La clave llega en el enlace del QR (#k=…) y se queda solo en este aparato.
-const V = '6051d78f93', SAL = '7Kq3XwMPQpl8o4as6PpCQg==', $ = id => document.getElementById(id), caja = $('caja');
+const V = 'fcd71ff047', SAL = '7Kq3XwMPQpl8o4as6PpCQg==', $ = id => document.getElementById(id), caja = $('caja');
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const alm = (modo, f) => new Promise((si, no) => { const a = indexedDB.open('barca-caron', 1); a.onupgradeneeded = () => a.result.createObjectStore('ll'); a.onerror = () => no(a.error); a.onsuccess = () => { const t = a.result.transaction('ll', modo), r = f(t.objectStore('ll')); t.oncomplete = () => { si(r.result); a.result.close(); }; t.onerror = () => no(t.error); }; });
 const deriva = async p => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(SAL), iterations: 600000 }, await crypto.subtle.importKey('raw', new TextEncoder().encode(p.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
@@ -954,7 +957,7 @@ const boton = () => { if (aviso && !document.getElementById('instalar')) caja.ap
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); aviso = e; boton(); });
 addEventListener('appinstalled', () => { aviso = null; $('instalar')?.remove(); });
 // El inicio se redibuja: si aún se puede instalar, el botón vuelve a salir
-new MutationObserver(() => { if (!$('cruzar')) return; boton(); if (!$('version')) caja.append(elt('p', { id: 'version', className: 'pie' }, 'Versión 7')); }).observe(caja, { childList: true });
+new MutationObserver(() => { if (!$('cruzar')) return; boton(); if (!$('version')) caja.append(elt('p', { id: 'version', className: 'pie' }, 'Versión 8')); }).observe(caja, { childList: true });
 // Android deja la app dormida en vez de cerrarla: si se vuelve al inicio tras diez minutos fuera, se recarga y coge la última versión
 let fuera = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) fuera = Date.now(); else if (fuera && Date.now() - fuera > 6e5 && $('cruzar')) location.reload(); });
