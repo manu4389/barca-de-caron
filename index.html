@@ -128,6 +128,9 @@ details.mas summary{cursor:pointer;font-weight:700;padding:11px 14px;background:
 .tira{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--hondo)}.tira i{background:#8fd6a5}.tira u{background:#e8674c}
 .grande{display:flex;flex-wrap:wrap;gap:8px 26px}.grande b{display:block;font-size:34px;line-height:1.1}
 .dest .mal{box-shadow:inset 5px 0 0 var(--fuego)}.dest .bien{box-shadow:inset 5px 0 0 #8fd6a5}
+.galon{display:grid;gap:6px}.galon b{font-size:20px;color:#f3c969}.galon .med{height:10px;background:var(--agua)}.galon .med i{background:#f3c969}.sua{font-weight:400;color:#d3eeee}
+.mis{list-style:none;margin:0;padding:0;display:grid;gap:6px}.mis li{display:flex;justify-content:space-between;gap:12px;background:var(--agua);border-radius:10px;padding:9px 14px}.mis b{flex:none;font-variant-numeric:tabular-nums}.mis .ya{color:#8fd6a5}
+.reto{list-style:none}.reto .caja,.lista .caja{display:grid;gap:8px}
 </style>
 </head>
 <body>
@@ -155,7 +158,7 @@ const hoy = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYe
 
 /* ───────── Progreso: en el navegador y, si se puede, en la cuenta ───────── */
 const CLAVE = 'barca-caron-1';
-let E = { it: {}, dias: [], ob: 0, gasto: 0, comp: [], puesto: [], viajes: 0, mejor: 0, son: true, ex: [], act: null, ab: [], log: {}, lei: {}, letra: 0, rot: 0 };
+let E = { it: {}, dias: [], ob: 0, gasto: 0, comp: [], puesto: [], viajes: 0, mejor: 0, son: true, ex: [], act: null, ab: [], log: {}, lei: {}, letra: 0, rot: 0, se: {}, mi: null, pl: {}, plno: 0 };
 try { Object.assign(E, JSON.parse(localStorage.getItem(CLAVE)) || {}); } catch {}
 let nube = null, guardando = false, otra = false;
 function funde(r) {
@@ -167,6 +170,10 @@ function funde(r) {
   E.ab = [...new Set([...E.ab, ...(r.ab || [])])];
   for (const d in r.log || {}) if (!E.log[d] || r.log[d][0] > E.log[d][0]) E.log[d] = [...r.log[d]];
   for (const k in r.lei || {}) if (!E.lei[k] || r.lei[k][1] > E.lei[k][1]) E.lei[k] = [...r.lei[k]];
+  for (const k in r.se || {}) E.se[k] = Math.min(E.se[k] || 1e9, r.se[k]);
+  for (const k in r.pl || {}) if (!E.pl[k] || r.pl[k].n > E.pl[k].n) E.pl[k] = { ...r.pl[k] };
+  if (r.mi && (!E.mi || r.mi.d > E.mi.d)) E.mi = JSON.parse(JSON.stringify(r.mi));
+  else if (r.mi && r.mi.d === E.mi.d) { for (const k in r.mi.c) E.mi.c[k] = Math.max(E.mi.c[k] || 0, r.mi.c[k]); E.mi.p = [...new Set([...E.mi.p, ...r.mi.p])]; }
   for (const k of ['ob', 'gasto', 'viajes', 'mejor']) E[k] = Math.max(E[k], r[k] || 0);
 }
 async function guarda() {
@@ -192,7 +199,20 @@ async function guarda() {
 })();
 
 /* ───────── Repaso espaciado ───────── */
-const SALTOS = [2, 3, 8, 21, 45, 90];
+const SALTOS = [2, 3, 8, 21, 45, 90]; // los saltos fijos de antes: solo para entender lo guardado hasta la versión 8
+// FSRS-6 (github.com/open-spaced-repetition): calcula, para cada pregunta, cuándo estás a punto de olvidarla.
+// s: días hasta que la probabilidad de acordarse baja al 90 %. df: dificultad para ti, de 1 a 10. nota: 1 fallo, 2 con duda, 3 bien, 4 fácil
+const FW = [.212, 1.2931, 2.3065, 8.2956, 6.4133, .8334, 3.0194, .001, 1.8722, .1666, .796, 1.4835, .0614, .2629, 1.6483, .6014, 1.8729, .5425, .0912, .0658, .1542];
+const FD = -FW[20], FF = Math.pow(.9, 1 / FD) - 1, entre = (x, a, b) => Math.min(b, Math.max(a, x)), dif0 = n => FW[4] - Math.exp(FW[5] * (n - 1)) + 1;
+const recuerdo = (t, s) => Math.pow(1 + FF * Math.max(0, t) / s, FD);
+function memoria(s, df, t, n) { // s nulo: primera vez; t: días desde la última
+  if (s == null) return [FW[n - 1], entre(dif0(n), 1, 10)];
+  const R = recuerdo(t, s); let z;
+  if (t < 1) { const m = Math.exp(FW[17] * (n - 3 + FW[18])) * Math.pow(s, -FW[19]); z = s * (n > 1 ? Math.max(1, m) : m); }
+  else if (n === 1) z = Math.min(FW[11] * Math.pow(df, -FW[12]) * (Math.pow(s + 1, FW[13]) - 1) * Math.exp((1 - R) * FW[14]), s / Math.exp(FW[17] * FW[18]));
+  else z = s * (1 + Math.exp(FW[8]) * (11 - df) * Math.pow(s, -FW[9]) * (Math.exp((1 - R) * FW[10]) - 1) * (n === 2 ? FW[15] : 1) * (n === 4 ? FW[16] : 1));
+  return [Math.max(.001, z), entre(FW[7] * dif0(4) + (1 - FW[7]) * (df - FW[6] * (n - 3) * (10 - df) / 9), 1, 10)];
+}
 const clave = (t, s) => t + ':' + s.toLowerCase().replace(/[^a-záéíóúñü0-9]+/g, '-').slice(0, 40);
 const limpia = s => s.replace(/[\[\]]/g, '');
 const PIEZA = { // cada tipo de prueba: destreza e identificador
@@ -232,25 +252,57 @@ const mundoPor = m => { const t = PAISES.filter(p => p.m === m).map(p => suma(de
 const siguiente = k => PAISES.filter(p => !p.m && (k ? p.k === k : visto(p))).flatMap(p => etapas(p.k)).find(t => !hecha(t.id));
 // Modernismo: como mucho una por travesía, y la corrección añade cada vez un caso distinto
 const MODER = new Set(['dat-b09', 'dat-c05', 'dat-c06', 'dat-c07', 'dat-b25', 'dat-b26', 'dat-b27']);
-function anota(f, ok) {
-  const r = E.it[f.id] || { b: 0, n: 0, a: 0, d: 0 }, h = hoy(), c = BASE.has(f.k) ? 2 : 0, q = E.log[h] ||= [0, 0, 0, 0];
+// Un fallo queda atrapado (p = 2) y se libera al acertarlo en dos días distintos. p = 0: rescatado
+const presa = r => !r ? 0 : r.p ?? (r.a < r.n ? Math.max(0, 2 - (r.b || 0)) : 0);
+const libre = r => !!r && r.a < r.n && !presa(r);
+let ULT = []; // lo contestado en la prueba de ahora, por si dices que dudabas
+function apunta(f, ok, duda, v) { // v: cómo estaba antes
+  const r = { ...(v || { b: 0, n: 0, a: 0, d: 0 }) }, h = hoy();
   // u: último día; rn y r: veces y aciertos en un día posterior al primero (lo que se recuerda de verdad)
-  const u = r.u ?? (r.n ? r.d - SALTOS[r.b] : h); if (r.n && u < h) { r.rn = (r.rn || 0) + 1; if (ok) r.r = (r.r || 0) + 1; } r.u = h;
-  q[0]++; if (ok) q[1]++; if (c) { q[2]++; if (ok) q[3]++; }
+  const u = r.u ?? (r.n ? r.d - SALTOS[r.b] : h), t = r.n ? Math.max(0, h - u) : 0, p = presa(v);
+  if (r.n && u < h) { r.rn = (r.rn || 0) + 1; if (ok) r.r = (r.r || 0) + 1; }
+  const s0 = !r.n ? null : r.s ?? (r.b ? SALTOS[r.b] : 1);
+  [r.s, r.df] = memoria(s0, r.df ?? 5.5, t, !ok ? 1 : duda ? 2 : r.n ? 3 : 4).map(x => Math.round(x * 1e3) / 1e3);
+  if (libre(v)) r.x = 1; // lo rescatado una vez ya no deja de puntuar
   r.n++; if (ok) r.a++;
-  r.b = !ok ? 0 : r.n === 1 ? 3 : Math.min(5, r.b + 1); // lo que sale bien a la primera tarda en volver
-  r.d = hoy() + SALTOS[r.b];
+  r.b = !ok ? 0 : r.n === 1 ? 3 : Math.min(5, r.b + 1);
+  if (!ok) r.p = 2; else if (p) r.p = t && !duda ? p - 1 : p;
+  r.u = h; r.d = h + entre(Math.round(r.s), 1, 365);
   E.it[f.id] = r;
+}
+function anota(f, ok) {
+  const v = E.it[f.id], c = BASE.has(f.k) ? 2 : 0, q = E.log[hoy()] ||= [0, 0, 0, 0];
+  q[0]++; if (ok) q[1]++; if (c) { q[2]++; if (ok) q[3]++; }
+  if (ok) { if (!v) cuenta('n'); else if (presa(v)) cuenta('r'); }
+  apunta(f, ok, false, v); if (ok) ULT.push([f, v]);
+}
+const dudaba = () => { for (const [f, v] of ULT) apunta(f, true, true, v); ULT = []; guarda(); };
+
+/* ───────── Puntos, rango y misiones ───────── */
+// Los puntos salen de lo que sabes, no de las horas: la misma pregunta deja de sumar a la tercera, y acordarse otro día vale más
+const RANGOS = [[0, 'Náufrago'], [150, 'Grumete'], [600, 'Remero'], [1500, 'Marinero'], [3000, 'Timonel'], [6000, 'Contramaestre'], [11000, 'Piloto'], [18000, 'Capitán'], [28000, 'Barquero de la Estigia'], [42000, 'Carón']];
+const puntos = () => { let s = 0; for (const f of FICHAS) { const r = E.it[f.id]; if (r) s += Math.min(r.a, 3) * 10 + Math.min(r.r || 0, 3) * 15 + (r.x || libre(r) ? 30 : 0); } return s + TEORIA.filter(t => hecha(t.id)).length * 25 + Object.keys(E.se).length * 150 + E.ex.filter(x => x[1] === -1).length * 200 + Object.values(E.pl).reduce((a, r) => a + Math.min(r.a, 3) * 20, 0); };
+const rango = p => { const i = RANGOS.findLastIndex(r => p >= r[0]), z = RANGOS[i + 1]; return { i, n: RANGOS[i][1], z, pc: z ? (p - RANGOS[i][0]) / (z[0] - RANGOS[i][0]) * 100 : 100 }; };
+const MISION = { v: ['Cruza una vez hasta la otra orilla', 1], r: ['Acierta 3 que tenías falladas', 3], n: ['Acierta 5 preguntas nuevas', 5], s: ['Encadena 5 aciertos', 5], l: ['Termina una lección', 1], f: ['Cruza sin que entre agua', 1], e: ['Escribe una respuesta tuya', 1] };
+function misiones() { // tres al día, elegidas al abrir y fijas hasta mañana
+  const h = hoy();
+  const tres = ['l', 's', 'f', 'e'].filter(k => k === 'l' ? siguiente() : k !== 'e' || plumas().length);
+  if (E.mi?.d !== h) E.mi = { d: h, m: ['v', FICHAS.filter(f => presa(E.it[f.id]) && E.it[f.id].u !== h).length >= 3 ? 'r' : 'n', tres[h % tres.length]], c: {}, p: [] };
+  return E.mi;
+}
+function cuenta(k, v) { // suma uno, o deja la mejor marca
+  const m = misiones(); m.c[k] = v ? Math.max(m.c[k] || 0, v) : (m.c[k] || 0) + 1;
+  if (m.m.includes(k) && m.c[k] >= MISION[k][1] && !m.p.includes(k)) { m.p.push(k); E.ob += 25; if (V) V.mis.push(k); }
 }
 const nivel = () => { const m = FICHAS.filter(f => f.t === 'corte' && (E.it[f.id]?.b || 0) >= 1).length; return m >= 8 ? 2 : 1; };
 // Cada hueco sortea: repaso (lo que ya toca) o estreno. Sin ese sorteo, el repaso se lo come todo y no se ve lo nuevo.
 let REPASO = .35;
 let PF = {};
-const cuentaFichas = () => { REPASO = FICHAS.filter(f => E.it[f.id]?.b === 0 && E.it[f.id].d <= hoy()).length > 40 ? .55 : .35; PF = {}; for (const f of FICHAS) if (E.it[f.id]) PF[f.f] = (PF[f.f] || 0) + 1; };
+const cuentaFichas = () => { const toca = FICHAS.filter(f => E.it[f.id]?.d <= hoy()).length; REPASO = toca > 80 ? .65 : toca > 25 ? .5 : .35; PF = {}; for (const f of FICHAS) if (E.it[f.id]) PF[f.f] = (PF[f.f] || 0) + 1; };
 function peso(f, estreno) {
   const r = E.it[f.id];
   if (!r) return (estreno ? 0 : 200) + (f.nv > nivel() ? 250 : 0) + Math.min(PF[f.f] || 0, 9) * 12 + Math.random() * 40; // antes, la teoría aún sin tocar
-  if (r.d <= hoy()) return (estreno ? 200 : 0) + r.b * 40 + Math.random() * 30;
+  if (r.d <= hoy()) return (estreno ? 200 : 0) + recuerdo(hoy() - (r.u ?? hoy() - 1), r.s ?? SALTOS[r.b]) * 120 + Math.random() * 30; // antes, lo que más cerca está de olvidarse
   return 500 + (r.d - hoy()) * 5 + Math.random() * 20;
 }
 const elige = (pred, n, usadas, est = Math.random() >= REPASO) => FICHAS.filter(f => pred(f) && !usadas.has(f.id)).map(f => [peso(f, est), f]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => { usadas.add(x[1].id); return x[1]; });
@@ -439,17 +491,19 @@ function marcador() {
 }
 function caja(...h) { clearInterval(tic); document.body.classList.toggle('lee', LEE.includes(pantalla)); $('caja').replaceChildren(...h.filter(Boolean)); $('panel').scrollTop = 0; document.body.classList.remove('pesca'); $('peces').style.display = 'none'; }
 function aviso(t) { const a = $('aviso'); a.textContent = t; a.classList.remove('va'); void a.offsetWidth; a.classList.add('va'); }
-const LEE = ['biblioteca', 'examenes', 'prueba', 'hace', 'corrige', 'nota', 'progreso', 'mapa', 'pais', 'leccion', 'marca', 'lecturas', 'diag', 'taller'];
+const LEE = ['biblioteca', 'examenes', 'prueba', 'hace', 'corrige', 'nota', 'progreso', 'mapa', 'pais', 'fosa', 'metodo', 'leccion', 'marca', 'lecturas', 'diag', 'taller'];
 const que = (...h) => el('p', { className: 'que' }, ...h);
 const pie = t => el('p', { className: 'pie' }, t);
 $('son').onclick = () => { E.son = !E.son; if (E.son) suena.si(); guarda(); marcador(); };
-$('salir').onclick = () => { V = null; pez = null; suelta(); inicio(); };
+$('salir').onclick = () => { if (pantalla === 'pluma' && V?.es) return final(false); V = null; pez = null; suelta(); inicio(); };
 
 /* ───────── Pantallas ───────── */
 const bt = (c, t, on, o = {}) => el('button', { className: c, on, ...o }, t);
 const pct = (a, n) => n ? Math.round(a / n * 100) : 0;
 const tira = (a, f) => { const i = el('i'), u = el('u'), n = a + f || 1; i.style.width = a / n * 100 + '%'; u.style.width = f / n * 100 + '%'; return el('div', { className: 'tira', 'aria-hidden': 'true' }, i, u); };
 const bm = s => el('div', { className: 'cuenta2' }, el('span', { className: 'b' }, `${s.a} bien`), el('span', { className: 'm' }, `${s.f} mal`));
+const galon = (p = puntos()) => { const r = rango(p), i = el('i'); i.style.width = r.pc + '%'; return el('div', { className: 'galon' }, el('div', { className: 'cuenta2' }, el('b', {}, r.n), el('span', {}, `${p.toLocaleString('es-ES')} puntos`), r.z && el('span', { className: 'sua' }, `${(r.z[0] - p).toLocaleString('es-ES')} para ${r.z[1]}`)), el('div', { className: 'med', 'aria-hidden': 'true' }, i)); };
+const encargos = () => { const m = misiones(); return el('ul', { className: 'mis' }, ...m.m.map(k => { const ya = m.p.includes(k), n = MISION[k][1]; return el('li', { className: ya ? 'ya' : '' }, el('span', {}, MISION[k][0]), el('b', {}, ya ? 'Hecha' : n > 1 ? `${Math.min(m.c[k] || 0, n)} de ${n}` : '+25')); })); };
 const ponLetra = () => { document.body.classList.toggle('l1', E.letra === 1); document.body.classList.toggle('l2', E.letra === 2); };
 function inicio() {
   pantalla = 'inicio'; V = null; av = 0; vias = 0; perros = [0, 0, 0]; ponLetra();
@@ -458,9 +512,10 @@ function inicio() {
     : `La base: ${b} %. El examen: ${x} %. ${ya ? 'Hoy ya has cruzado. ' : ''}Días remados: ${E.dias.length}.`;
   const le = TEXTOS.versos[hoy() % TEXTOS.versos.length], mio = siguiente('bmi');
   caja(el('p', { className: 'texto', id: 'lema' }, le, el('small', {}, 'Tuyo')), que(s ? 'Hoy toca: ' : 'La base está vista. ', el('b', {}, s ? s.t : 'Queda repasarla.')), pie(h),
-    el('div', { className: 'fila' }, bt('pri', 'Cruzar por la base', () => zarpaBase(), { id: 'cruzar' }), bt('pri', 'Cruzar por el examen', () => zarpa(), { id: 'cruzar2' })),
+    el('div', { className: 'fila' }, bt('pri', 'Cruzar por la base', () => zarpaBase(), { id: 'cruzar' }), bt('pri', 'Cruzar por el examen', () => zarpa(), { id: 'cruzar2' }), E.viajes > 1 && bt('pri', 'Travesía a tu medida', medida, { id: 'medida' })),
+    galon(), el('h3', { className: 'par' }, 'Misiones de hoy'), encargos(),
     bt('mio', mio ? 'Tu mundo: ' + mio.t : 'Tu mundo', () => pais('bmi'), { id: 'mio' }),
-    el('div', { className: 'menu' }, bt('sec', 'Mapa', () => mapa()), bt('sec', 'Mis aciertos y fallos', marca), bt('sec', 'Cómo voy de base', diag), bt('sec', 'Lecturas', lecturas), bt('sec', E.act ? 'Seguir el examen' : 'Examen con reloj', examenes), bt('sec', 'Biblioteca', () => biblioteca()), bt('sec', 'Taller, letra y progreso', taller)));
+    el('div', { className: 'menu' }, bt('sec', 'Mapa', () => mapa()), bt('sec', `Isla de los Fallos (${presas().length})`, fosa, { id: 'isla' }), bt('sec', 'Escríbelo tú', escribe, { id: 'escribe' }), bt('sec', 'Mis aciertos y fallos', marca), bt('sec', 'Cómo voy de base', diag), bt('sec', 'Lecturas', lecturas), bt('sec', E.act ? 'Seguir el examen' : 'Examen con reloj', examenes), bt('sec', 'Biblioteca', () => biblioteca()), bt('sec', 'Cómo aprender más', metodo, { id: 'metodo' }), bt('sec', 'Taller, letra y progreso', taller)));
   marcador();
 }
 
@@ -471,7 +526,7 @@ function isla(x, y, rx, ry, n, c) { const z = semilla(n * 97 + 11), p = []; for 
 const tinte = m => { const a = [201, 178, 122], b = [79, 154, 76], t = Math.min(1, m / 80); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join()})`; };
 function mapa(m = mun) {
   pantalla = 'mapa'; mun = m;
-  const ps = PAISES.filter(p => p.m === m), S = SITIOS[m], alto = m ? 630 : 590, z = semilla(9); let h = '';
+  const ps = PAISES.filter(p => p.m === m), S = SITIOS[m], alto = m ? 748 : 698, FY = alto - 92, np = presas().length, z = semilla(9); let h = '';
   for (let i = 0; i < 26; i++) { const x = z() * 340, y = z() * alto; h += `<path d="M${x} ${y}q8-5 16 0t16 0" fill="none" stroke="#bfe3e4" stroke-opacity=".28" stroke-width="2"/>`; }
   h += `<path d="M${S.map(p => p.join(' ')).join('L')}" fill="none" stroke="#f8f7f0" stroke-opacity=".6" stroke-width="3" stroke-dasharray="3 10" stroke-linecap="round"/>`;
   const datos = ps.map(p => { const s = suma(dePais(p.k)); return { p, s, v: visto(p), r: etapas(p.k).filter(t => resiste(suma(deFicha(t.id)))).length }; });
@@ -482,14 +537,16 @@ function mapa(m = mun) {
       h += isla(x, y + 4, 74, 41, i + m * 7, '#0a4d5b') + isla(x, y, 72, 38, i + m * 7, '#f0e2b6') + isla(x, y - 2, 63, 31, i + m * 7, tinte(s.m));
       for (let j = 0; j < 5; j++) { const a = x - 42 + j * 20, b = y - 4 - (j % 2) * 9; h += s.m > j * 18 + 4 ? `<circle cx="${a}" cy="${b - 9}" r="8" fill="#2f7442"/><rect x="${a - 1.5}" y="${b - 3}" width="3" height="8" fill="#4b3a28"/>` : `<path d="M${a - 8} ${b + 4}L${a} ${b - 9}L${a + 8} ${b + 4}Z" fill="#8f7b4e"/>`; }
       if (mal) h += `<path d="M${x + 50} ${y + 6}V${y - 42}" stroke="#4b2a1c" stroke-width="4" stroke-linecap="round"/><path d="M${x + 51} ${y - 42}l26 9l-26 10Z" fill="#e8492a" stroke="#fff" stroke-width="1.5"/>`;
+      if (E.se[p.k]) h += `<circle cx="${x - 52}" cy="${y - 24}" r="15" fill="#f3b53f" stroke="#fff" stroke-width="2"/><path d="M${x - 59} ${y - 24}l5 6 9-11" fill="none" stroke="#0b2a32" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     } else h += `<g opacity=".95">` + [[-36, 6, 34], [0, -8, 42], [36, 6, 34], [0, 14, 46]].map(([a, b, w]) => `<ellipse cx="${x + a}" cy="${y + b}" rx="${w}" ry="${w * .52}" fill="#a9c6ca"/>`).join('') + `</g>`;
     h += `<text x="${x}" y="${y + 60}">${p.n}</text><text class="n" x="${x}" y="${v ? y + 21 : y + 7}">${v ? `${Math.round(s.m)} %` : 'niebla'}</text></g>`;
   });
+  h += `<g class="p" data-k="fal" role="button" tabindex="0" aria-label="Isla de los Fallos. ${np} atrapadas">` + isla(180, FY + 4, 104, 40, 51, '#0a4d5b') + isla(180, FY, 102, 37, 51, np ? '#7c3326' : '#4f9a4c') + isla(180, FY - 2, 90, 29, 51, np ? '#b04a35' : '#7fbf7a') + `<text x="180" y="${FY + 6}">${np ? np + (np === 1 ? ' atrapada' : ' atrapadas') : 'En calma'}</text><text x="180" y="${FY + 62}">Isla de los Fallos</text></g>`;
   const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.id = 'mapa'; sv.setAttribute('viewBox', `0 0 360 ${alto}`); sv.setAttribute('role', 'group'); sv.setAttribute('aria-label', m ? 'Mapa del mundo del examen' : 'Mapa de la base'); sv.innerHTML = h;
-  sv.querySelectorAll('g.p').forEach(q => { q.onclick = () => pais(q.dataset.k); q.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pais(q.dataset.k); } }; });
+  sv.querySelectorAll('g.p').forEach(q => { const va = () => q.dataset.k === 'fal' ? fosa() : pais(q.dataset.k); q.onclick = va; q.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); va(); } }; });
   const ds = datos.filter(d => d.v).length, bandera = datos.some(({ s, r }) => s.n >= 12 && s.a / s.n < .6 || r >= 2);
   caja(el('div', { className: 'pest' }, ...['1. La base', '2. El examen'].map((t, i) => el('button', { 'aria-pressed': i === m, on: () => mapa(i) }, t))),
-    pie(`${ds} de ${ps.length} países descubiertos. Toca uno para entrar. Cada pregunta da la mitad al acertarla y la otra mitad al acertarla otro día.${bandera ? ' La bandera roja avisa de que ahí repites fallos.' : ''}`), sv);
+    pie(`${ds} de ${ps.length} países descubiertos. Toca uno para entrar. Cada pregunta da la mitad al acertarla y la otra mitad al acertarla otro día.${bandera ? ' La bandera roja avisa de que ahí repites fallos.' : ''}${Object.keys(E.se).length ? ' El sello dorado, de que venciste a su guardián.' : ''}`), sv);
   marcador();
 }
 function pais(k) {
@@ -502,8 +559,104 @@ function pais(k) {
   const s = suma(dePais(k)), ts = etapas(k), sg = !p.m && siguiente(k), fa = dePais(k).some(f => E.it[f.id] && E.it[f.id].a < E.it[f.id].n);
   caja(el('h2', {}, p.n), pie(p.s + '.'), s.n ? el('div', { className: 'lista' }, bm(s), tira(s.a, s.f)) : pie('Todavía no has contestado nada aquí.'),
     el('div', { className: 'fila' }, bt('pri', sg ? 'Siguiente lección' : 'Cruzar por aquí', () => p.m ? zarpa(k) : zarpaBase(k)), fa && bt('sec', 'Repasar lo fallado aquí', () => repasa(f => sitio(f) === k)), bt('sec', 'Volver al mapa', () => mapa())),
+    reto(p),
     el('h3', { className: 'par' }, 'Temas'), el('div', { className: 'dest' }, ...ts.map(t => tarjeta(t))));
   marcador();
+}
+// Cada país tiene un guardián: ocho pruebas mezcladas de lo ya visto allí. Con el 80 % se gana el sello
+const GUARDA = { bpa: 'la Esfinge', bhi: 'Jano', bmo: 'Proteo', bte: 'Argos', ble: 'las Sirenas', bmi: 'Orfeo', pal: 'la Hidra', ant: 'Medusa', 'dat-a': 'el Minotauro', 'dat-b': 'la Quimera', 'dat-c': 'Polifemo', sin: 'Escila', ver: 'las Musas', tex: 'Aracne', pra: 'Hermes' };
+const HACEN = k => Math.min(6, Math.ceil(etapas(k).length / 2));
+const desafia = k => zarpa(null, null, { pred: f => sitio(f) === k && hecha(f.f), jefe: k, rep: () => desafia(k) });
+function reto(p) {
+  const h = etapas(p.k).filter(t => hecha(t.id)).length, n = HACEN(p.k), g = GUARDA[p.k], ya = E.se[p.k];
+  return el('ul', { className: 'lista reto' }, el('li', { className: 'caja' }, el('p', {}, el('b', {}, ya ? `Sello ganado: venciste a ${g}.` : `El reto de ${g}`.replace('de el ', 'del ') + '.'), ya ? '' : h < n ? ` Se abre con ${n} temas vistos: llevas ${h}.` : ' Ocho pruebas mezcladas, sin lección delante. Con 7 bien, el sello es tuyo.'), h >= n && el('div', { className: 'fila' }, bt(ya ? 'sec' : 'pri', ya ? 'Repetir el reto' : 'Aceptar el reto', () => desafia(p.k), { id: 'reto' }))));
+}
+
+/* ───────── La Isla de los Fallos ───────── */
+const presas = (v = () => true) => FICHAS.filter(f => presa(E.it[f.id]) && v(f));
+const texto = a => a.t === 'corte' ? limpia(a.d[2]) : a.t === 'clase' ? `${a.d[0]} (${a.set.q})` : a.t === 'cerbero' ? a.d.t + '. ' + a.d.q : a.t === 'pesca' ? a.d.q : a.t === 'rima' ? a.d[2] : a.t === 'mide' ? llano(a.d[0]) : a.t === 'tiempo' ? a.d[1] : a.d[1] + ' ' + a.d[2];
+const rescata = (v = () => true) => { const ids = new Set(presas(v).map(f => f.id)); if (!ids.size) return fosa(); const ayer = [...ids].filter(i => E.it[i].u !== hoy()), b = new Set(ayer.length ? ayer : ids); zarpa(null, null, { pred: f => b.has(f.id), rep: () => rescata(v) }); };
+function fosa() {
+  pantalla = 'fosa';
+  const l = presas(), fuera = FICHAS.filter(f => libre(E.it[f.id])).length, listas = l.filter(f => E.it[f.id].u !== hoy()), de = PAISES.map(p => [p, presas(f => sitio(f) === p.k).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  caja(el('h2', {}, 'La Isla de los Fallos'), el('p', { className: 'leer' }, 'Aquí viene a parar todo lo que fallas. Una pregunta sale de la isla cuando la aciertas dos días distintos, sin dudar. Así sabes que la has aprendido y no que te acordabas de hace un rato.'),
+    el('div', { className: 'grande' }, el('span', {}, el('b', {}, l.length), 'atrapadas'), el('span', {}, el('b', {}, fuera), 'rescatadas'), el('span', {}, el('b', {}, l.filter(f => presa(E.it[f.id]) === 1).length), 'a un acierto de salir')),
+    l.length ? bt('pri', listas.length ? 'Ir a rescatar' : 'Practicarlas', () => rescata(), { id: 'rescatar' }) : pie('No hay nadie atrapado. Buen mar.'),
+    l.length && !listas.length && pie('Las de hoy ya las has intentado. Practicar siempre ayuda, pero para liberarlas hay que volver otro día.'),
+    de.length > 1 && el('h3', { className: 'par' }, 'De dónde vienen'), de.length > 1 && el('div', { className: 'dest' }, ...de.map(([p, n]) => bt('mal', el('strong', {}, p.n, el('span', {}, n)), () => rescata(f => sitio(f) === p.k)))),
+    l.length && el('h3', { className: 'par' }, 'Las que más se resisten'), l.length && el('ul', { className: 'lista' }, ...[...l].sort((a, b) => (E.it[b.id].n - E.it[b.id].a) - (E.it[a.id].n - E.it[a.id].a)).slice(0, 10).map(f => { const r = E.it[f.id], m = r.n - r.a; return el('li', { className: 'caja' }, el('em', {}, texto(f)), el('p', {}, `Fallada ${m} ${m === 1 ? 'vez' : 'veces'}. ${presa(r) === 1 ? 'Le falta un acierto.' : 'Le faltan dos aciertos.'}`), teoria(f)); })));
+  marcador();
+}
+function metodo() {
+  pantalla = 'metodo';
+  const por = l => l.map(([a, b, f]) => el('div', { className: 'por' }, el('strong', {}, a), el('p', {}, b), f && pie(f))), h = t => el('h3', { className: 'par' }, t);
+  caja(el('h2', {}, 'Cómo aprender más'), el('p', { className: 'leer' }, 'Lo que dicen los estudios sobre cómo se aprende, y dónde lo tienes en el juego.'),
+    h('Lo que más ayuda'), ...por([
+      ['Intenta recordarlo antes de mirarlo.', 'Ponerse a prueba y repartir el estudio en varios días son las dos técnicas mejor valoradas de las diez que se revisaron. Aquí: las opciones salen tapadas y cada pregunta vuelve cuando estás a punto de olvidarla.', 'Dunlosky y otros, 2013. El calendario lo calcula FSRS-6, un método abierto de GitHub.'],
+      ['Escribe la respuesta, no solo la elijas.', 'Sacarla entera de la cabeza ayuda más que reconocerla entre varias. Y en tu examen no hay opciones. Aquí: «Escríbelo tú».', 'Rowland, 2014, al reunir los estudios sobre este efecto.'],
+      ['Explícate el porqué.', 'Quien se explica a sí mismo lo que estudia aprende más. Aquí: al escribir, pon siempre la prueba y la razón, no solo el nombre.', 'Bisra y otros, 2018: 64 trabajos reunidos.'],
+      ['Vuelve a lo mismo otro día, hasta que salga.', 'Repetirlo en varias sesiones deja mucha más huella que dominarlo en una sola. Aquí: la Isla de los Fallos pide dos días distintos.', 'Rawson y otros, 2018.'],
+      ['Pregúntate antes de leer.', 'Aunque falles, luego recuerdas mejor justo eso que te preguntaste. Lo demás de la lección no mejora. Aquí: una pregunta antes de cada lección, que después vuelve.', 'St. Hilaire y otros, 2024.'],
+      ['Primero cada cosa por separado; después, mezcladas.', 'Mezclar ayuda a distinguir lo que se parece. Con listas de palabras, en cambio, salió mejor ir por bloques. Aquí: la lección va sola y la mezcla llega después.', 'Brunmair y Richter, 2019.']]),
+    h('Lo que engaña'), ...por([
+      ['Releer y subrayar.', 'Cansa, parece estudio y rinde poco por sí solo. Mejor cerrar el libro y preguntarte qué decía.', 'Dunlosky y otros, 2013.'],
+      ['Notar que te lo sabes.', 'En un experimento, releer ganó a los cinco minutos y perdió a los dos días y a la semana. Y los que releían se sentían más seguros.', 'Roediger y Karpicke, 2006.']]),
+    h('Una sesión de 25 minutos'), el('ol', { className: 'pasos' }, ...['Cinco minutos en la Isla de los Fallos.', 'Diez minutos: una lección con su travesía, o la travesía a tu medida.', 'Diez minutos escribiendo una respuesta a mano. Después la comparas con el modelo.'].map(x => el('li', {}, x))),
+    pie('El reparto de minutos es una propuesta, no sale de un estudio. Mejor pocos ratos en días distintos que una tarde larga. Una vez por semana, cambia la sesión por una pregunta del «Examen con reloj».'),
+    bt('sec', 'Volver', () => inicio()));
+  marcador();
+}
+
+/* ───────── Escríbelo tú: la respuesta sin opciones, como en el examen ───────── */
+const CRIT = {
+  dat: ['Digo qué es: movimiento, género, autor o tópico', 'Cito palabras del texto', 'Explico qué prueban esas palabras'],
+  ant: ['Digo qué ha pasado, con su nombre', 'Doy la forma antigua o el ejemplo', 'Saco la consecuencia: la fecha, la regla o la excepción'],
+  ble: ['Digo la idea principal de la obra', 'La apoyo en algo concreto: un personaje, la forma o una fecha', 'Digo qué significa o qué cambia'],
+  x: ['Lo llamo por su nombre exacto', 'Lo pruebo con el texto, un ejemplo o una comprobación', 'Explico por qué, o qué consigue']
+};
+const criterios = t => CRIT[{ bhi: 'ant', bmo: 'dat' }[t.id.slice(0, 3)] || t.id.slice(0, 3)] || CRIT.x;
+// Entra una ficha cuando ya la has visto. Después vuelve sola, con el mismo cálculo que las preguntas
+const plumas = () => TEORIA.filter(t => t.q && (E.pl[t.id] ? E.pl[t.id].d <= hoy() : hecha(t.id)));
+const cual = l => baraja(l).sort((a, b) => !!E.pl[b.id] - !!E.pl[a.id])[0];
+function escribe() {
+  const t = cual(plumas()); if (t) return pluma(t, escribe);
+  pantalla = 'pluma';
+  const n = Object.keys(E.pl).length;
+  caja(el('h2', {}, 'Escríbelo tú'), el('p', { className: 'leer' }, n ? 'Por hoy no queda nada que escribir. Lo que ya has escrito volverá cuando estés a punto de olvidarlo.' : 'Aquí escribes la respuesta entera, sin opciones, como en el examen. Se abre con tu primera lección terminada.'), el('div', { className: 'fila' }, bt('pri', 'Volver', () => inicio())));
+  marcador();
+}
+function pluma(t, va, viaje) { // va: qué viene después; viaje: se ofrece al final de una travesía
+  pantalla = 'pluma';
+  const a = el('textarea', { rows: 5, id: 'tuyo', spellcheck: false, placeholder: 'Dos o tres frases tuyas', 'aria-label': 'Tu respuesta' }), ver = bt('pri', 'Comparar con el modelo', () => coteja(t, a.value.trim(), va), { id: 'comparar', disabled: true });
+  a.oninput = () => { ver.disabled = a.value.trim().length < 15; };
+  caja(viaje ? pie('Antes de desembarcar, escríbelo tú. Aquí no entra agua.') : el('h2', {}, 'Escríbelo tú'), que(t.q[0]), t.q[1] && el('p', { className: 'texto' }, t.q[1]), a,
+    el('div', { className: 'fila' }, ver, bt('sec', 'Lo he escrito en papel', () => coteja(t, '', va), { id: 'papel' }), bt('sec', 'Hoy no', () => { if (viaje) { E.plno = hoy(); guarda(); va(); } else inicio(); }, { id: 'hoyno' })),
+    pie('Di qué es, pruébalo y explica por qué. En el móvil puedes dictarlo.'));
+  marcador();
+}
+function coteja(t, tx, va) {
+  pantalla = 'pluma';
+  const v = E.pl[t.id], cs = criterios(t), n = cs.map(() => null), ya = bt('pri', 'Apuntarlo', () => {
+    const k = n.reduce((a, b) => a + b, 0), h = hoy(), r = v ? { ...v } : { n: 0, a: 0 };
+    [r.s, r.df] = memoria(r.n ? r.s : null, r.df ?? 5.5, r.n ? Math.max(0, h - r.u) : 0, Math.max(1, k)).map(x => Math.round(x * 1e3) / 1e3);
+    r.n++; if (k > 1) r.a++; r.u = h; r.d = h + entre(Math.round(r.s), 1, 365); r.b = k; if (tx) r.x = tx.slice(0, 700);
+    E.pl[t.id] = r; E.ob += k * 5; if (!E.dias.includes(h)) E.dias.push(h); if (V) { V.pl = k; V.ob += k * 5; } cuenta('e'); guarda(); suena.fin(); va();
+  }, { id: 'apuntar', disabled: true });
+  caja(que(t.q[0]), t.q[1] && el('details', {}, el('summary', {}, 'Volver a ver el texto'), el('p', { className: 'texto' }, t.q[1])),
+    tx && el('h3', { className: 'par' }, 'Lo tuyo'), tx && el('p', { className: 'texto', id: 'mia' }, tx),
+    el('h3', { className: 'par' }, 'El modelo'), el('p', { className: 'redac' }, t.red),
+    v?.x && el('details', {}, el('summary', {}, `Lo que escribiste la otra vez (${v.b} de 3)`), el('p', { className: 'texto' }, v.x)),
+    el('h3', { className: 'par' }, '¿Está en lo tuyo?'), ...cs.map((c, i) => { const bs = [['No', 0], ['Sí', 1]].map(([s, x]) => { const b = el('button', { 'aria-pressed': false, on: () => { n[i] = x; bs.forEach(o => { const si = o === b; o.className = si ? 'sel' : ''; o.setAttribute('aria-pressed', si); }); ya.disabled = n.includes(null); } }, s); return b; }); return el('div', { className: 'crit' }, el('span', {}, c), el('div', {}, ...bs)); }),
+    pie('No tiene que decirlo igual: mira si está la idea. Si te falta algo, volverá antes.'), el('div', { className: 'fila' }, ya, bt('sec', 'Ver la teoría', () => abre(t.id))));
+  marcador();
+}
+function desembarca() { // al final de una travesía que sale bien: primero lo que toca repasar, luego lo recién visto
+  const fin = () => final(false), v = V, mio = t => BASE.has(t.k) === BASE.has(v.l[0].k), l = plumas();
+  if (v.jefe || v.es || E.plno === hoy()) return fin();
+  v.es = 1;
+  const aqui = new Set(v.l.flatMap(x => (x.fs || [x.f]).map(f => f.f))), lec = TEORIA.find(t => t.id === v.lec && t.q && !E.pl[t.id]);
+  const t = lec || cual(l.filter(t => E.pl[t.id] && mio(t))) || cual(l.filter(t => aqui.has(t.id))) || cual(TEORIA.filter(t => t.q && !E.pl[t.id] && aqui.has(t.id)));
+  t ? pluma(t, fin, true) : fin();
 }
 const tarjeta = (t, lugar) => { const s = suma(deFicha(t.id)), r = resiste(s), h = hecha(t.id); return el('button', { className: r ? 'mal' : h ? 'bien' : '', on: () => abre(t.id) }, el('strong', {}, t.t), s.n ? bm(s) : null, el('small', {}, (lugar ? PA.get(lugar).n + '. ' : '') + (r ? 'Se te resiste' : s.n ? h ? 'Visto' : 'Empezado' : 'Sin pisar'))); };
 
@@ -519,7 +672,7 @@ function marca() {
   const fecha = d => new Date(d * 864e5).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   caja(el('h2', {}, 'Mis aciertos y fallos'),
     s.n ? el('div', { className: 'grande' }, el('span', {}, el('b', {}, pct(s.a, s.n) + ' %'), 'aciertos'), el('span', {}, el('b', {}, s.a), 'bien'), el('span', {}, el('b', {}, s.f), 'mal'), el('span', {}, el('b', {}, TEORIA.filter(t => hecha(t.id)).length), `temas vistos de ${TEORIA.length}`)) : pie('Aquí saldrá tu marcador en cuanto cruces una vez.'),
-    pe.length && el('h3', { className: 'par' }, 'Donde más fallas'), pe.length && bt('pri', 'Repasar lo que más fallo', () => { const t = new Set(pe.map(p => p[0].id)); repasa(f => t.has(f.f)); }), pe.length && el('div', { className: 'dest' }, ...pe.map(([t]) => tarjeta(t, sitio({ k: t.k, f: t.id })))),
+    s.n && galon(), pe.length && el('h3', { className: 'par' }, 'Donde más fallas'), pe.length && bt('pri', 'Repasar lo que más fallo', () => { const t = new Set(pe.map(p => p[0].id)); repasa(f => t.has(f.f)); }), pe.length && el('div', { className: 'dest' }, ...pe.map(([t]) => tarjeta(t, sitio({ k: t.k, f: t.id })))),
     ds.length && el('h3', { className: 'par' }, 'Tus últimos días'), ds.length && el('ul', { className: 'lista' }, ...ds.map(([d, [n, a]]) => el('li', {}, `${fecha(+d)}: ${a} de ${n} (${pct(a, n)} %)`, tira(a, n - a)))),
     s.n && el('h3', { className: 'par' }, 'País por país'), s.n && el('div', { className: 'dest' }, ...PAISES.map(p => [p, suma(dePais(p.k))]).filter(x => x[1].n).map(([p, q]) => el('button', { on: () => pais(p.k) }, el('strong', {}, p.n, el('span', {}, pct(q.a, q.n) + ' %')), bm(q), tira(q.a, q.f)))));
   marcador();
@@ -558,7 +711,7 @@ function diag() {
       : [el('p', { className: 'leer' }, D[j.tono].replace('{flojo}', pobre)), j.h < j.e && fin && el('p', { className: 'leer' }, `Llevas ${j.h} temas de ${j.e}. A tu ritmo de ahora, unas ${num(Math.round(rit * 10) / 10)} lecciones por semana, verías la base entera hacia ${fin.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}.`)]),
     el('h3', { className: 'par' }, 'Tus datos'), tabla,
     ...(j.falta.length ? [] : [el('h3', { className: 'par' }, D.titulo), el('p', { className: 'leer' }, D[j.voto]), el('p', { className: 'leer' }, `En el mundo del examen aciertas el ${pct(j.ex.a, j.ex.n)} % de ${j.ex.n} respuestas. ` + (j.notas.length ? `Exámenes enteros hechos: ${j.notas.length}. Media de los últimos: ${num(Math.round(j.nota * 10) / 10)}.` : 'Aún no has hecho ningún examen entero con reloj.'))]),
-    pie(D.nota), bt('pri', 'Seguir con la base', () => zarpaBase()));
+    pie(D.nota), el('div', { className: 'fila' }, bt('pri', 'Seguir con la base', () => zarpaBase()), bt('sec', 'Por qué te enseña así', metodo)));
   marcador();
 }
 function taller() {
@@ -575,7 +728,7 @@ function taller() {
 const textoLetra = () => 'Tamaño de letra: ' + ['normal', 'grande', 'muy grande'][E.letra];
 const monta = () => { const u = new Set(), l = []; const mete = (t, v) => { const x = t === 'clase' ? tanda(v, u) : (f => f && { t, k: f.k, f })(elige(f => f.t === t && v(f), 1, u)[0]); if (x) l.push(x); return !!x; }; return { u, l, mete }; };
 function embarca(l, o = {}) {
-  V = { l, i: 0, ok: 0, ra: 0, ob: 0, fallos: [], antes: PAISES.filter(visto).map(p => p.k), ...o }; av = 0; avV = 0; vias = 0; perros = [0, 0, 0]; pantalla = 'viaje';
+  V = { l, i: 0, ok: 0, ra: 0, ob: 0, fallos: [], mis: [], px: puntos(), pr: FICHAS.filter(f => libre(E.it[f.id])).length, nueva: o.lec && !hecha(o.lec), antes: PAISES.filter(visto).map(p => p.k), ...o }; av = 0; avV = 0; vias = 0; perros = [0, 0, 0]; pantalla = 'viaje';
   suena.remo(); sigue();
 }
 function zarpa(k, fid, o = {}) { // sin nada, travesía del examen; k, un país; fid, un tema; o.pred, lo que se quiera
@@ -593,31 +746,52 @@ function zarpa(k, fid, o = {}) { // sin nada, travesía del examen; k, un país;
     if (fin) l.push({ t: 'cerbero', k: fin.k, f: fin });
   }
   if (!l.length) return inicio();
-  embarca(l, { rep: o.rep || (() => zarpa(k, fid, o)) });
+  embarca(l, { jefe: o.jefe, rep: o.rep || (() => zarpa(k, fid, o)) });
+}
+// A tu medida: tres que fallaste, dos a punto de olvidarse y tres de tus temas más flojos, todo revuelto
+function medida() {
+  const { u, l, mete } = monta(), h = hoy(), flojo = new Set(peores().slice(0, 6).map(([t]) => t.id)), moder = f => !(MODER.has(f.f) && l.some(x => (x.fs || [x.f]).some(y => MODER.has(y.f))));
+  const pon = v => { for (const t of baraja(['elige', 'elige', 'clase', 'tiempo', 'pesca', 'corte', 'mide', 'rima', 'cerbero'])) if (mete(t, f => v(f) && moder(f))) return true; return false; };
+  cuentaFichas();
+  const planes = [[3, f => presa(E.it[f.id]) && E.it[f.id].u !== h], [2, f => E.it[f.id]?.d <= h], [3, f => flojo.has(f.f) && E.it[f.id]?.u !== h], [8, f => hecha(f.f) && E.it[f.id]?.u !== h], [8, f => !BASE.has(f.k)]];
+  for (const [n, v] of planes) for (let i = 0; i < n && l.length < 8 && pon(v); i++);
+  embarca(baraja(l), { rep: medida });
 }
 // La base va en orden: lección, preguntas de la lección y repaso de lo ya visto
 function zarpaBase(k) {
   const s = siguiente(k), enBase = f => BASE.has(f.k) && (!k || f.k === k);
   if (!s) return zarpa(null, null, { pred: f => enBase(f) && hecha(f.f), rep: () => zarpaBase(k) });
-  leccion(s.id, () => {
-    const { l, mete } = monta(), suyo = f => f.f === s.id, viejo = f => BASE.has(f.k) && f.f !== s.id && !!E.it[f.id];
+  tantea(s, p => leccion(s.id, () => {
+    const { u, l, mete } = monta(), suyo = f => f.f === s.id, viejo = f => BASE.has(f.k) && f.f !== s.id && !!E.it[f.id];
     cuentaFichas();
-    for (const t of ['clase', 'elige', 'pesca', 'tiempo', 'elige', 'elige', 'elige']) if (l.length < 5) mete(t, suyo);
+    if (p) u.add(p.id);
+    for (const t of ['clase', 'elige', 'pesca', 'tiempo', 'elige', 'elige', 'elige']) if (l.length < (p ? 4 : 5)) mete(t, suyo);
+    if (p) l.push({ t: 'elige', k: p.k, f: p });
     for (let i = 0; i < 3 && l.length < 7; i++) for (const t of ['elige', 'clase', 'cerbero', 'pesca']) if (l.length < 7 && Math.random() < .6) mete(t, viejo);
     mete('cerbero', suyo);
     embarca(l, { lec: s.id, rep: () => zarpaBase(k) });
-  });
+  }, p));
 }
-function leccion(id, va) {
+// Una sola pregunta antes de leer, y solo si la lección está sin estrenar. No cuenta ni dice la solución: la busca él en la lección
+function tantea(s, va) {
+  const q = deFicha(s.id), p = q.some(f => E.it[f.id]) ? null : baraja(q.filter(f => f.t === 'elige'))[0];
+  if (!p) return va(null);
+  pantalla = 'tantea'; V = null;
+  const [, t, pr, o] = p.d;
+  caja(pie(`Antes de la lección «${s.t}», prueba a ver. Fallar aquí no cuenta.`), que(pr), el('p', { className: 'texto' }, t), el('div', { className: 'fila', id: 'tanteo' }, ...baraja(o).map(x => bt('op', x, () => va(p))), bt('op', 'Ni idea', () => va(p))));
+  marcador();
+}
+function leccion(id, va, p) {
   pantalla = 'leccion'; V = null;
   const rema = () => bt('pri', 'Entendido: a remar', va);
-  caja(pie('Lección. Léela sin prisa: ahora vienen las preguntas.'), ...cuerpo(id), el('div', { className: 'fila' }, Object.assign(rema(), { id: 'aremar' }), bt('sec', 'Volver', () => inicio())));
+  caja(pie(p ? 'Lección. Léela con tu duda en la cabeza: luego te lo vuelvo a preguntar.' : 'Lección. Léela sin prisa: ahora vienen las preguntas.'), ...cuerpo(id), el('div', { className: 'fila' }, Object.assign(rema(), { id: 'aremar' }), bt('sec', 'Volver', () => inicio())));
   marcador();
 }
 function sigue() {
+  ULT = [];
   marcador();
   if (vias >= 4) return final(true);
-  if (V.i >= V.l.length) return final(false);
+  if (V.i >= V.l.length) return desembarca();
   const x = V.l[V.i];
   ({ corte, clase, pesca, tiempo, elige: eligeUna, rima, mide, cerbero: guardian })[x.t](x);
 }
@@ -626,14 +800,18 @@ function resuelve(x, ok, titulo, porque, f, extra) { // cierra una prueba
   const L = lugar(), pago = x.t === 'cerbero' ? 20 : 8;
   if (ok) {
     V.ok++; V.ra++; const m = pago + Math.min(V.ra, 5) * 2 - 2; V.ob += m; E.ob += m; suena.si(); aviso(V.ra > 2 ? `¡${V.ra} seguidas!` : ['¡Buena remada!', '¡Eso es!', '¡Avante!'][azar(3)]); salpica(L.x - 60 * L.s, L.y + 20 * L.s, '#e9f8f6');
-    if (V.ra % 3 === 0 && vias) vias--;
+    if (V.ra % 3 === 0 && vias) vias--; cuenta('s', V.ra);
   } else { V.ra = 0; vias++; golpe = 1; suena.no(); aviso('¡Vía de agua!'); salpica(L.x, L.y, '#9fdfe3', 30); if (f) V.fallos.push([f, porque]); }
   av = V.i / V.l.length; guarda(); marcador();
   const fi = FT.get((x.f || x.fs?.[0])?.f), ayuda = [];
-  if (!ok && fi?.pasos) ayuda.push(el('p', {}, el('b', {}, 'Para no fallar:')), pasos(fi));
+  if (!ok && fi) {
+    if (fi.pasos) ayuda.push(el('p', {}, el('b', {}, 'Para no fallar:')), pasos(fi)); else ayuda.push(el('p', {}, el('b', {}, 'La trampa de siempre: '), fi.tr));
+    ayuda.push(el('details', { className: 'mas' }, el('summary', {}, 'Verlo con otro ejemplo'), el('p', { className: 'texto' }, fi.ej[0]), el('p', { className: 'leer' }, fi.ej[1])));
+  }
   if (fi && MODER.has(fi.id)) { const c = TEXTOS.casos[E.rot++ % TEXTOS.casos.length]; ayuda.push(el('div', { className: 'ejs' }, el('div', {}, el('b', {}, 'Otro caso de Modernismo, menos claro'), el('em', {}, c[0]), el('p', {}, c[1])))); guarda(); }
-  const b = el('button', { className: 'pri', id: 'seguir', on: sigue }, V.i >= V.l.length || vias >= 4 ? 'Ver cómo ha ido' : 'Seguir remando');
-  $('caja').append(el('div', { className: 'por' }, el('strong', {}, titulo), porque && el('p', {}, porque), extra, ...ayuda), el('div', { className: 'fila' }, b, teoria(x.f || x.fs?.[0])));
+  const b = el('button', { className: 'pri', id: 'seguir', on: sigue }, ok ? 'La sabía' : V.i >= V.l.length || vias >= 4 ? 'Ver cómo ha ido' : 'Seguir remando');
+  const du = ok && bt('sec', 'He dudado', () => { dudaba(); sigue(); }, { id: 'dude' });
+  $('caja').append(el('div', { className: 'por' }, el('strong', {}, titulo), porque && el('p', {}, porque), extra, ...ayuda), el('div', { className: 'fila' }, ...[b, du, teoria(x.f || x.fs?.[0])].filter(Boolean)), ok && E.viajes < 40 && E.viajes % 8 < 2 && V.i < 3 ? pie('Las dos siguen adelante. Si dices que dudabas, te la repito antes.') : '');
   b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'end', behavior: quieto ? 'auto' : 'smooth' });
 }
 
@@ -792,11 +970,20 @@ function nada(dt) {
 function final(hundida) {
   const v = V, bien = !hundida, h = hoy(); if (bien) av = 1;
   E.viajes++; E.mejor = Math.max(E.mejor, v.ok); if (!E.dias.includes(h)) E.dias.push(h);
+  if (bien) { cuenta('v'); if (v.ok === v.l.length) cuenta('f'); }
+  if (v.nueva && hecha(v.lec)) cuenta('l');
+  const sello = v.jefe && bien && v.ok >= v.l.length * .8, px = puntos(); if (sello) E.se[v.jefe] ||= h;
+  const p2 = sello ? puntos() : px, r1 = rango(v.px), r2 = rango(p2), sube = r2.i > r1.i, sal = FICHAS.filter(f => libre(E.it[f.id])).length - v.pr;
   V = null; pantalla = 'final'; guarda(); if (bien) suena.fin();
   const nuevos = PAISES.filter(p => visto(p) && !v.antes.includes(p.k));
   const vistos = new Set(), f = v.fallos.filter(([a]) => !vistos.has(a.id) && vistos.add(a.id));
   caja(que(hundida ? 'La barca se ha llenado de agua. Has llegado a nado hasta la prueba ' + v.i + '.' : v.ok === v.l.length ? 'Travesía perfecta. Carón te devuelve la moneda.' : 'Has llegado a la otra orilla.'),
-    pie(`Pruebas superadas: ${v.ok} de ${v.l.length}. Óbolos ganados: ${v.ob}.`),
+    pie(`Pruebas superadas: ${v.ok} de ${v.l.length}. Óbolos ganados: ${v.ob + v.mis.length * 25}.${p2 > v.px ? ` Puntos: +${p2 - v.px}.` : ''}`),
+    v.jefe && que(sello ? `Has vencido a ${GUARDA[v.jefe]}. El sello de «${PA.get(v.jefe).n}» es tuyo.` : `${GUARDA[v.jefe][0].toUpperCase() + GUARDA[v.jefe].slice(1)} aguanta. Hacen falta ${Math.ceil(v.l.length * .8)} bien de ${v.l.length}.`),
+    v.pl != null && pie(`Escrito por ti: ${v.pl} de 3.`),
+    sube && que('Subes de rango: ', el('b', {}, r2.n)), galon(p2),
+    sal > 0 && pie(sal === 1 ? 'Has rescatado una pregunta de la Isla de los Fallos.' : `Has rescatado ${sal} preguntas de la Isla de los Fallos.`),
+    v.mis.length && pie('Misión cumplida: ' + v.mis.map(k => MISION[k][0].toLowerCase()).join('; ') + '.'),
     el('div', { className: 'fila' }, el('button', { className: 'pri', id: 'fin', on: () => { vias = 0; inicio(); } }, 'Dejarlo por hoy'), el('button', { className: 'sec', on: v.rep }, v.lec && hecha(v.lec) ? 'Otra lección' : 'Cruzar otra vez'), bt('sec', 'Mapa', () => { vias = 0; mapa(v.lec ? 0 : mun); })),
     nuevos.length && que('Tierra descubierta: ', el('b', {}, nuevos.map(p => p.n).join(' y '))), v.lec && hecha(v.lec) && pie(`Lección vista: «${FT.get(v.lec).t}». ${etapas(FT.get(v.lec).k).filter(t => hecha(t.id)).length} de ${etapas(FT.get(v.lec).k).length} en este país.`),
     f.length && que('Lo que volverá a salir'),
@@ -937,7 +1124,7 @@ inicio();
 }
 </script>
 <script>{ // Abre el contenido cifrado y arranca el juego. La clave llega en el enlace del QR (#k=…) y se queda solo en este aparato.
-const V = 'fcd71ff047', SAL = '7Kq3XwMPQpl8o4as6PpCQg==', $ = id => document.getElementById(id), caja = $('caja');
+const V = '8a4db3d5b8', SAL = '7Kq3XwMPQpl8o4as6PpCQg==', $ = id => document.getElementById(id), caja = $('caja');
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const alm = (modo, f) => new Promise((si, no) => { const a = indexedDB.open('barca-caron', 1); a.onupgradeneeded = () => a.result.createObjectStore('ll'); a.onerror = () => no(a.error); a.onsuccess = () => { const t = a.result.transaction('ll', modo), r = f(t.objectStore('ll')); t.oncomplete = () => { si(r.result); a.result.close(); }; t.onerror = () => no(t.error); }; });
 const deriva = async p => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(SAL), iterations: 600000 }, await crypto.subtle.importKey('raw', new TextEncoder().encode(p.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
@@ -957,7 +1144,7 @@ const boton = () => { if (aviso && !document.getElementById('instalar')) caja.ap
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); aviso = e; boton(); });
 addEventListener('appinstalled', () => { aviso = null; $('instalar')?.remove(); });
 // El inicio se redibuja: si aún se puede instalar, el botón vuelve a salir
-new MutationObserver(() => { if (!$('cruzar')) return; boton(); if (!$('version')) caja.append(elt('p', { id: 'version', className: 'pie' }, 'Versión 8')); }).observe(caja, { childList: true });
+new MutationObserver(() => { if (!$('cruzar')) return; boton(); if (!$('version')) caja.append(elt('p', { id: 'version', className: 'pie' }, 'Versión 9')); }).observe(caja, { childList: true });
 // Android deja la app dormida en vez de cerrarla: si se vuelve al inicio tras diez minutos fuera, se recarga y coge la última versión
 let fuera = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) fuera = Date.now(); else if (fuera && Date.now() - fuera > 6e5 && $('cruzar')) location.reload(); });
