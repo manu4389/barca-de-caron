@@ -1,5 +1,5 @@
 // Guarda el juego para jugar sin internet. Solo borra lo suyo: hay otros juegos en la misma web.
-const C = 'caron-8a4db3d5b8', LISTA = ["./", "contenido.bin?v=8a4db3d5b8", "manifest.json", "icono-192.png", "icono-512.png", "portada.jpg", "fuentes/f0.woff2", "fuentes/f1.woff2", "fuentes/f2.woff2", "fuentes/f3.woff2", "fuentes/f4.woff2", "fuentes/f5.woff2", "fuentes/f6.woff2", "fuentes/fuentes.css"];
+const C = 'caron-aa636029e7', LISTA = ["./", "contenido.bin?v=aa636029e7", "manifest.json", "icono-192.png", "icono-512.png", "portada.jpg", "fuentes/f0.woff2", "fuentes/f1.woff2", "fuentes/f2.woff2", "fuentes/f3.woff2", "fuentes/f4.woff2", "fuentes/f5.woff2", "fuentes/f6.woff2", "fuentes/fuentes.css"];
 const repon = async () => { const c = await caches.open(C); await Promise.allSettled(LISTA.map(async u => { if (!await c.match(u)) { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) await c.put(u, r); } })); };
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(LISTA.map(u => new Request(u, { cache: 'no-store' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('caron-') && k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

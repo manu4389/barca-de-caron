@@ -84,6 +84,7 @@ button.chapa{min-height:44px}
 .dest strong{display:flex;justify-content:space-between;gap:8px;font-size:20px;line-height:1.2}
 .dest small{font-size:17px;line-height:1.35;color:#d3eeee}
 .med{height:7px;background:var(--hondo);border-radius:4px;overflow:hidden}.med i{display:block;height:100%;background:#8fd6a5}
+.est{display:inline-flex;align-items:center;min-height:44px;justify-self:start;color:#ffb59f;font-weight:700}
 .lista{display:grid;gap:10px;padding:0;margin:0;list-style:none}
 .lista li{background:var(--agua);border-radius:10px;padding:10px 14px}
 .lista em{font-family:"Alegreya",serif;font-size:19px;white-space:pre-line}
@@ -158,7 +159,7 @@ const hoy = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYe
 
 /* ───────── Progreso: en el navegador y, si se puede, en la cuenta ───────── */
 const CLAVE = 'barca-caron-1';
-let E = { it: {}, dias: [], ob: 0, gasto: 0, comp: [], puesto: [], viajes: 0, mejor: 0, son: true, ex: [], act: null, ab: [], log: {}, lei: {}, letra: 0, rot: 0, se: {}, mi: null, pl: {}, plno: 0 };
+let E = { it: {}, dias: [], ob: 0, gasto: 0, comp: [], puesto: [], viajes: 0, mejor: 0, son: true, ex: [], act: null, ab: [], log: {}, lei: {}, letra: 0, rot: 0, se: {}, mi: null, pl: {}, plno: 0, bor: null };
 try { Object.assign(E, JSON.parse(localStorage.getItem(CLAVE)) || {}); } catch {}
 let nube = null, guardando = false, otra = false;
 function funde(r) {
@@ -197,6 +198,10 @@ async function guarda() {
     if (pantalla === 'inicio') inicio();
   } catch {}
 })();
+
+const relee = () => { try { const r = JSON.parse(localStorage.getItem(CLAVE)); if (r) funde(r); } catch {} };
+addEventListener('storage', e => { if (e.key === CLAVE) relee(); });
+document.addEventListener('visibilitychange', () => { document.hidden ? guarda() : relee(); });
 
 /* ───────── Repaso espaciado ───────── */
 const SALTOS = [2, 3, 8, 21, 45, 90]; // los saltos fijos de antes: solo para entender lo guardado hasta la versión 8
@@ -495,7 +500,7 @@ const LEE = ['biblioteca', 'examenes', 'prueba', 'hace', 'corrige', 'nota', 'pro
 const que = (...h) => el('p', { className: 'que' }, ...h);
 const pie = t => el('p', { className: 'pie' }, t);
 $('son').onclick = () => { E.son = !E.son; if (E.son) suena.si(); guarda(); marcador(); };
-$('salir').onclick = () => { if (pantalla === 'pluma' && V?.es) return final(false); V = null; pez = null; suelta(); inicio(); };
+$('salir').onclick = () => { if (pantalla === 'pluma' && V?.es) return final(false); guarda(); V = null; pez = null; suelta(); inicio(); };
 
 /* ───────── Pantallas ───────── */
 const bt = (c, t, on, o = {}) => el('button', { className: c, on, ...o }, t);
@@ -589,18 +594,18 @@ function fosa() {
 }
 function metodo() {
   pantalla = 'metodo';
-  const por = l => l.map(([a, b, f]) => el('div', { className: 'por' }, el('strong', {}, a), el('p', {}, b), f && pie(f))), h = t => el('h3', { className: 'par' }, t);
-  caja(el('h2', {}, 'Cómo aprender más'), el('p', { className: 'leer' }, 'Lo que dicen los estudios sobre cómo se aprende, y dónde lo tienes en el juego.'),
+  const por = l => l.map(([a, b, f, u]) => el('div', { className: 'por' }, el('strong', {}, a), el('p', {}, b), f && pie(f), u && el('a', { className: 'est', href: u, target: '_blank', rel: 'noopener noreferrer' }, u.includes('s13423') ? 'Leer el estudio entero' : 'Leer el resumen del estudio'))), h = t => el('h3', { className: 'par' }, t);
+  caja(el('h2', {}, 'Cómo aprender más'), el('p', { className: 'leer' }, 'Lo que dicen los estudios sobre cómo se aprende, y dónde lo tienes en el juego. Cada consejo lleva su estudio: están en inglés, pero Chrome los traduce desde su menú de tres puntos.'),
     h('Lo que más ayuda'), ...por([
-      ['Intenta recordarlo antes de mirarlo.', 'Ponerse a prueba y repartir el estudio en varios días son las dos técnicas mejor valoradas de las diez que se revisaron. Aquí: las opciones salen tapadas y cada pregunta vuelve cuando estás a punto de olvidarla.', 'Dunlosky y otros, 2013. El calendario lo calcula FSRS-6, un método abierto de GitHub.'],
-      ['Escribe la respuesta, no solo la elijas.', 'Sacarla entera de la cabeza ayuda más que reconocerla entre varias. Y en tu examen no hay opciones. Aquí: «Escríbelo tú».', 'Rowland, 2014, al reunir los estudios sobre este efecto.'],
-      ['Explícate el porqué.', 'Quien se explica a sí mismo lo que estudia aprende más. Aquí: al escribir, pon siempre la prueba y la razón, no solo el nombre.', 'Bisra y otros, 2018: 64 trabajos reunidos.'],
-      ['Vuelve a lo mismo otro día, hasta que salga.', 'Repetirlo en varias sesiones deja mucha más huella que dominarlo en una sola. Aquí: la Isla de los Fallos pide dos días distintos.', 'Rawson y otros, 2018.'],
-      ['Pregúntate antes de leer.', 'Aunque falles, luego recuerdas mejor justo eso que te preguntaste. Lo demás de la lección no mejora. Aquí: una pregunta antes de cada lección, que después vuelve.', 'St. Hilaire y otros, 2024.'],
-      ['Primero cada cosa por separado; después, mezcladas.', 'Mezclar ayuda a distinguir lo que se parece. Con listas de palabras, en cambio, salió mejor ir por bloques. Aquí: la lección va sola y la mezcla llega después.', 'Brunmair y Richter, 2019.']]),
+      ['Intenta recordarlo antes de mirarlo.', 'Ponerse a prueba y repartir el estudio en varios días son las dos técnicas mejor valoradas de las diez que se revisaron. Aquí: las opciones salen tapadas y cada pregunta vuelve cuando estás a punto de olvidarla.', 'Dunlosky y otros, 2013. El calendario lo calcula FSRS-6, un método abierto de GitHub.', 'https://pubmed.ncbi.nlm.nih.gov/26173288/'],
+      ['Escribe la respuesta, no solo la elijas.', 'Sacarla entera de la cabeza ayuda más que reconocerla entre varias. Y en tu examen no hay opciones. Aquí: «Escríbelo tú».', 'Rowland, 2014, al reunir los estudios sobre este efecto.', 'https://pubmed.ncbi.nlm.nih.gov/25150680/'],
+      ['Explícate el porqué.', 'Quien se explica a sí mismo lo que estudia aprende más. Aquí: al escribir, pon siempre la prueba y la razón, no solo el nombre.', 'Bisra y otros, 2018: 64 trabajos reunidos.', 'https://doi.org/10.1007/s10648-018-9434-x'],
+      ['Vuelve a lo mismo otro día, hasta que salga.', 'Repetirlo en varias sesiones deja mucha más huella que dominarlo en una sola. Aquí: la Isla de los Fallos pide dos días distintos.', 'Rawson y otros, 2018.', 'https://pubmed.ncbi.nlm.nih.gov/29431462/'],
+      ['Pregúntate antes de leer.', 'Aunque falles, luego recuerdas mejor justo eso que te preguntaste. Lo demás de la lección no mejora. Aquí: una pregunta antes de cada lección, que después vuelve.', 'St. Hilaire y otros, 2024.', 'https://doi.org/10.3758/s13423-023-02353-8'],
+      ['Primero cada cosa por separado; después, mezcladas.', 'Mezclar ayuda a distinguir lo que se parece. Con listas de palabras, en cambio, salió mejor ir por bloques. Aquí: la lección va sola y la mezcla llega después.', 'Brunmair y Richter, 2019.', 'https://pubmed.ncbi.nlm.nih.gov/31556629/']]),
     h('Lo que engaña'), ...por([
-      ['Releer y subrayar.', 'Cansa, parece estudio y rinde poco por sí solo. Mejor cerrar el libro y preguntarte qué decía.', 'Dunlosky y otros, 2013.'],
-      ['Notar que te lo sabes.', 'En un experimento, releer ganó a los cinco minutos y perdió a los dos días y a la semana. Y los que releían se sentían más seguros.', 'Roediger y Karpicke, 2006.']]),
+      ['Releer y subrayar.', 'Cansa, parece estudio y rinde poco por sí solo. Mejor cerrar el libro y preguntarte qué decía.', 'Dunlosky y otros, 2013.', 'https://pubmed.ncbi.nlm.nih.gov/26173288/'],
+      ['Notar que te lo sabes.', 'En un experimento, releer ganó a los cinco minutos y perdió a los dos días y a la semana. Y los que releían se sentían más seguros.', 'Roediger y Karpicke, 2006.', 'https://pubmed.ncbi.nlm.nih.gov/16507066/']]),
     h('Una sesión de 25 minutos'), el('ol', { className: 'pasos' }, ...['Cinco minutos en la Isla de los Fallos.', 'Diez minutos: una lección con su travesía, o la travesía a tu medida.', 'Diez minutos escribiendo una respuesta a mano. Después la comparas con el modelo.'].map(x => el('li', {}, x))),
     pie('El reparto de minutos es una propuesta, no sale de un estudio. Mejor pocos ratos en días distintos que una tarde larga. Una vez por semana, cambia la sesión por una pregunta del «Examen con reloj».'),
     bt('sec', 'Volver', () => inicio()));
@@ -619,7 +624,7 @@ const criterios = t => CRIT[{ bhi: 'ant', bmo: 'dat' }[t.id.slice(0, 3)] || t.id
 const plumas = () => TEORIA.filter(t => t.q && (E.pl[t.id] ? E.pl[t.id].d <= hoy() : hecha(t.id)));
 const cual = l => baraja(l).sort((a, b) => !!E.pl[b.id] - !!E.pl[a.id])[0];
 function escribe() {
-  const t = cual(plumas()); if (t) return pluma(t, escribe);
+  const l = plumas(), t = l.find(t => t.id === E.bor?.i) || cual(l); if (t) return pluma(t, escribe);
   pantalla = 'pluma';
   const n = Object.keys(E.pl).length;
   caja(el('h2', {}, 'Escríbelo tú'), el('p', { className: 'leer' }, n ? 'Por hoy no queda nada que escribir. Lo que ya has escrito volverá cuando estés a punto de olvidarlo.' : 'Aquí escribes la respuesta entera, sin opciones, como en el examen. Se abre con tu primera lección terminada.'), el('div', { className: 'fila' }, bt('pri', 'Volver', () => inicio())));
@@ -628,7 +633,8 @@ function escribe() {
 function pluma(t, va, viaje) { // va: qué viene después; viaje: se ofrece al final de una travesía
   pantalla = 'pluma';
   const a = el('textarea', { rows: 5, id: 'tuyo', spellcheck: false, placeholder: 'Dos o tres frases tuyas', 'aria-label': 'Tu respuesta' }), ver = bt('pri', 'Comparar con el modelo', () => coteja(t, a.value.trim(), va), { id: 'comparar', disabled: true });
-  a.oninput = () => { ver.disabled = a.value.trim().length < 15; };
+  a.oninput = () => { ver.disabled = a.value.trim().length < 15; E.bor = a.value.trim() ? { i: t.id, x: a.value } : null; };
+  if (E.bor?.i === t.id) { a.value = E.bor.x; ver.disabled = a.value.trim().length < 15; }
   caja(viaje ? pie('Antes de desembarcar, escríbelo tú. Aquí no entra agua.') : el('h2', {}, 'Escríbelo tú'), que(t.q[0]), t.q[1] && el('p', { className: 'texto' }, t.q[1]), a,
     el('div', { className: 'fila' }, ver, bt('sec', 'Lo he escrito en papel', () => coteja(t, '', va), { id: 'papel' }), bt('sec', 'Hoy no', () => { if (viaje) { E.plno = hoy(); guarda(); va(); } else inicio(); }, { id: 'hoyno' })),
     pie('Di qué es, pruébalo y explica por qué. En el móvil puedes dictarlo.'));
@@ -640,7 +646,7 @@ function coteja(t, tx, va) {
     const k = n.reduce((a, b) => a + b, 0), h = hoy(), r = v ? { ...v } : { n: 0, a: 0 };
     [r.s, r.df] = memoria(r.n ? r.s : null, r.df ?? 5.5, r.n ? Math.max(0, h - r.u) : 0, Math.max(1, k)).map(x => Math.round(x * 1e3) / 1e3);
     r.n++; if (k > 1) r.a++; r.u = h; r.d = h + entre(Math.round(r.s), 1, 365); r.b = k; if (tx) r.x = tx.slice(0, 700);
-    E.pl[t.id] = r; E.ob += k * 5; if (!E.dias.includes(h)) E.dias.push(h); if (V) { V.pl = k; V.ob += k * 5; } cuenta('e'); guarda(); suena.fin(); va();
+    E.pl[t.id] = r; E.bor = null; E.ob += k * 5; if (!E.dias.includes(h)) E.dias.push(h); if (V) { V.pl = k; V.ob += k * 5; } cuenta('e'); guarda(); suena.fin(); va();
   }, { id: 'apuntar', disabled: true });
   caja(que(t.q[0]), t.q[1] && el('details', {}, el('summary', {}, 'Volver a ver el texto'), el('p', { className: 'texto' }, t.q[1])),
     tx && el('h3', { className: 'par' }, 'Lo tuyo'), tx && el('p', { className: 'texto', id: 'mia' }, tx),
@@ -803,7 +809,7 @@ function resuelve(x, ok, titulo, porque, f, extra) { // cierra una prueba
     if (V.ra % 3 === 0 && vias) vias--; cuenta('s', V.ra);
   } else { V.ra = 0; vias++; golpe = 1; suena.no(); aviso('¡Vía de agua!'); salpica(L.x, L.y, '#9fdfe3', 30); if (f) V.fallos.push([f, porque]); }
   av = V.i / V.l.length; guarda(); marcador();
-  const fi = FT.get((x.f || x.fs?.[0])?.f), ayuda = [];
+  const suya = x.f || x.peor || x.fs?.[0], fi = FT.get(suya?.f), ayuda = [];
   if (!ok && fi) {
     if (fi.pasos) ayuda.push(el('p', {}, el('b', {}, 'Para no fallar:')), pasos(fi)); else ayuda.push(el('p', {}, el('b', {}, 'La trampa de siempre: '), fi.tr));
     ayuda.push(el('details', { className: 'mas' }, el('summary', {}, 'Verlo con otro ejemplo'), el('p', { className: 'texto' }, fi.ej[0]), el('p', { className: 'leer' }, fi.ej[1])));
@@ -811,7 +817,7 @@ function resuelve(x, ok, titulo, porque, f, extra) { // cierra una prueba
   if (fi && MODER.has(fi.id)) { const c = TEXTOS.casos[E.rot++ % TEXTOS.casos.length]; ayuda.push(el('div', { className: 'ejs' }, el('div', {}, el('b', {}, 'Otro caso de Modernismo, menos claro'), el('em', {}, c[0]), el('p', {}, c[1])))); guarda(); }
   const b = el('button', { className: 'pri', id: 'seguir', on: sigue }, ok ? 'La sabía' : V.i >= V.l.length || vias >= 4 ? 'Ver cómo ha ido' : 'Seguir remando');
   const du = ok && bt('sec', 'He dudado', () => { dudaba(); sigue(); }, { id: 'dude' });
-  $('caja').append(el('div', { className: 'por' }, el('strong', {}, titulo), porque && el('p', {}, porque), extra, ...ayuda), el('div', { className: 'fila' }, ...[b, du, teoria(x.f || x.fs?.[0])].filter(Boolean)), ok && E.viajes < 40 && E.viajes % 8 < 2 && V.i < 3 ? pie('Las dos siguen adelante. Si dices que dudabas, te la repito antes.') : '');
+  $('caja').append(el('div', { className: 'por' }, el('strong', {}, titulo), porque && el('p', {}, porque), extra, ...ayuda), el('div', { className: 'fila' }, ...[b, du, teoria(suya)].filter(Boolean)), ok && E.viajes < 40 && E.viajes % 8 < 2 && V.i < 3 ? pie('Las dos siguen adelante. Si dices que dudabas, te la repito antes.') : '');
   b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'end', behavior: quieto ? 'auto' : 'smooth' });
 }
 
@@ -847,7 +853,7 @@ function clase(x) {
       ops.forEach((o, n) => { o.disabled = true; if (n === r) o.classList.add('si'); else if (n === j) o.classList.add('no'); });
       i++;
       if (i < x.fs.length) { const s = el('button', { className: 'pri', id: 'seguir', on: pon }, 'Siguiente'); $('caja').append(el('div', { className: 'por' }, el('p', {}, w)), el('div', { className: 'fila' }, s, j === r ? null : teoria(f))); s.focus({ preventScroll: true }); s.scrollIntoView({ block: 'end' }); }
-      else { const pide = Math.max(1, x.fs.length - 1), bien = ok >= pide; mal.forEach(m => V.fallos.push(m)); resuelve(x, bien, `${ok} de ${x.fs.length}.` + (bien ? '' : ' Para remar hacían falta ' + pide + '.'), w); }
+      else { const pide = Math.max(1, x.fs.length - 1), bien = ok >= pide; mal.forEach(m => V.fallos.push(m)); resuelve({ ...x, peor: mal[0]?.[0] }, bien, `${ok} de ${x.fs.length}.` + (bien ? '' : ' Para remar hacían falta ' + pide + '.'), w); }
     } }, b));
     caja(que(x.set.q), el('p', { className: 'texto' }, t), el('div', { className: 'fila' }, ...ops), pie(`Carta ${i + 1} de ${x.fs.length}`));
   };
@@ -1124,7 +1130,7 @@ inicio();
 }
 </script>
 <script>{ // Abre el contenido cifrado y arranca el juego. La clave llega en el enlace del QR (#k=…) y se queda solo en este aparato.
-const V = '8a4db3d5b8', SAL = '7Kq3XwMPQpl8o4as6PpCQg==', $ = id => document.getElementById(id), caja = $('caja');
+const V = 'aa636029e7', SAL = '7Kq3XwMPQpl8o4as6PpCQg==', $ = id => document.getElementById(id), caja = $('caja');
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const alm = (modo, f) => new Promise((si, no) => { const a = indexedDB.open('barca-caron', 1); a.onupgradeneeded = () => a.result.createObjectStore('ll'); a.onerror = () => no(a.error); a.onsuccess = () => { const t = a.result.transaction('ll', modo), r = f(t.objectStore('ll')); t.oncomplete = () => { si(r.result); a.result.close(); }; t.onerror = () => no(t.error); }; });
 const deriva = async p => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(SAL), iterations: 600000 }, await crypto.subtle.importKey('raw', new TextEncoder().encode(p.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
@@ -1144,7 +1150,7 @@ const boton = () => { if (aviso && !document.getElementById('instalar')) caja.ap
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); aviso = e; boton(); });
 addEventListener('appinstalled', () => { aviso = null; $('instalar')?.remove(); });
 // El inicio se redibuja: si aún se puede instalar, el botón vuelve a salir
-new MutationObserver(() => { if (!$('cruzar')) return; boton(); if (!$('version')) caja.append(elt('p', { id: 'version', className: 'pie' }, 'Versión 9')); }).observe(caja, { childList: true });
+new MutationObserver(() => { if (!$('cruzar')) return; boton(); if (!$('version')) caja.append(elt('p', { id: 'version', className: 'pie' }, 'Versión 9.1')); }).observe(caja, { childList: true });
 // Android deja la app dormida en vez de cerrarla: si se vuelve al inicio tras diez minutos fuera, se recarga y coge la última versión
 let fuera = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) fuera = Date.now(); else if (fuera && Date.now() - fuera > 6e5 && $('cruzar')) location.reload(); });
